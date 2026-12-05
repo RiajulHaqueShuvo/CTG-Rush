@@ -80,6 +80,11 @@ const BANNERS=['শুভ নববর্ষ','ট্রাফিক আইন �
 function bannerAtlas(){return canvasTex(512,256,(g)=>{BANNERS.forEach((t,k)=>{const y=k*64,c=['#ffffff','#fff3cd','#e8f8f5','#fdedec'][k];g.fillStyle=c;g.fillRect(0,y,512,64);
   g.fillStyle=['#c0392b','#1f3a93','#1e8449','#a04000'][k];g.fillRect(0,y,512,6);g.fillRect(0,y+58,512,6);g.font=`bold 32px ${BN_FONT}`;g.textAlign='center';g.textBaseline='middle';g.fillText(t,256,y+33);});});}
 
+// ---------- solid props: boxes the player cannot drive or walk through ----------
+const OB=new Map();R3.obst=OB;
+function ob(x0,z0,x1,z1){const b={x0,y0:z0,x1,y1:z1};for(let ty=Math.floor(z0/T);ty<=Math.floor(z1/T);ty++)for(let tx=Math.floor(x0/T);tx<=Math.floor(x1/T);tx++){const k=ty*MW+tx;let l=OB.get(k);if(!l)OB.set(k,l=[]);l.push(b);}}
+const obc=(x,z,w,d)=>ob(x-w/2,z-d/2,x+w/2,z+d/2);
+
 // ---------- 1. roads: decals painted onto the ground texture ----------
 function paintRoadDecals(){
   const cv=R3.groundTex.image,g=cv.getContext('2d'),s=cv.width/(MW*T);
@@ -118,11 +123,11 @@ function buildRoads(scene){
   const divQ=[],divBoxes=[],shrubs=[];
   const crossNear=(t)=>isRoadLine(t-1,99)||isRoadLine(t,99)||isRoadLine(t+1,99);
   for(const k in ROAD_NAMES.h){const Y=+k,cz=(Y+1)*T;for(let x=0;x<MW;x++){if(!(tileAt(x,Y)===ROAD&&tileAt(x,Y+1)===ROAD)||isRoadLine(x,RL_X)||isRoadLine(x-1,RL_X)||isRoadLine(x+1,RL_X))continue;
-    const x0=x*T,x1=x0+T;divBoxes.push({x0,x1,z0:cz-3.5,z1:cz+3.5,y0:0,y1:4,c:'#bdb6a5',roof:'#5f8f3c'});
+    const x0=x*T,x1=x0+T;divBoxes.push({x0,x1,z0:cz-3.5,z1:cz+3.5,y0:0,y1:4,c:'#bdb6a5',roof:'#5f8f3c'});ob(x0,cz-3.5,x1,cz+3.5);
     divQ.push(wallQuad(x0,cz-3.6,x1,cz-3.6,0,4,[0,0,-1],[0,0,3,1]),wallQuad(x1,cz+3.6,x0,cz+3.6,0,4,[0,0,1],[0,0,3,1]));
     if(H(x,Y,210)<0.7)shrubs.push([x0+T/2+(H(x,Y,211)-.5)*16,cz]);}}
   for(const k in ROAD_NAMES.v){const X=+k,cx=(X+1)*T;for(let y=0;y<MH;y++){if(!(tileAt(X,y)===ROAD&&tileAt(X+1,y)===ROAD)||isRoadLine(y,RL_Y)||isRoadLine(y-1,RL_Y)||isRoadLine(y+1,RL_Y))continue;
-    const z0=y*T,z1=z0+T;divBoxes.push({x0:cx-3.5,x1:cx+3.5,z0,z1,y0:0,y1:4,c:'#bdb6a5',roof:'#5f8f3c'});
+    const z0=y*T,z1=z0+T;divBoxes.push({x0:cx-3.5,x1:cx+3.5,z0,z1,y0:0,y1:4,c:'#bdb6a5',roof:'#5f8f3c'});ob(cx-3.5,z0,cx+3.5,z1);
     divQ.push(wallQuad(cx-3.6,z1,cx-3.6,z0,0,4,[-1,0,0],[0,0,3,1]),wallQuad(cx+3.6,z0,cx+3.6,z1,0,4,[1,0,0],[0,0,3,1]));
     if(H(X,y,212)<0.7)shrubs.push([cx,z0+T/2+(H(X,y,213)-.5)*16]);}}
   const dm=new THREE.Mesh(boxesGeometry(divBoxes,false),new THREE.MeshLambertMaterial({vertexColors:true}));dm.receiveShadow=true;scene.add(dm);
@@ -138,7 +143,7 @@ function buildRoads(scene){
     const dirs=[[0,-1],[0,1],[-1,0],[1,0]];for(const [dx,dy] of dirs){if(!roadLike(tileAt(x+dx,y+dy)))continue;
       const along=dx===0?x:y;if(along%3!==0)continue;const px=(x+.5)*T+dx*17,pz=(y+.5)*T+dy*17;poles.push({x:px,z:pz,o:dx===0?'h':'v',dx,dy});break;}}
   const PH=58;
-  for(const p of poles){pb.push(B(3,PH,3,p.x,0,p.z,'#8d8d8d'));const along=p.o==='h';pb.push(along?B(24,2,2,p.x,PH-6,p.z,'#6d6d6d'):B(2,2,24,p.x,PH-6,p.z,'#6d6d6d'));
+  for(const p of poles){pb.push(B(3,PH,3,p.x,0,p.z,'#8d8d8d'));obc(p.x,p.z,4,4);const along=p.o==='h';pb.push(along?B(24,2,2,p.x,PH-6,p.z,'#6d6d6d'):B(2,2,24,p.x,PH-6,p.z,'#6d6d6d'));
     pb.push(B(5,4,5,p.x,PH-14,p.z,'#1b1b1b'));if(H(p.x|0,p.z|0,216)<0.12)pb.push(B(8,10,7,p.x+(along?0:6),PH-30,p.z+(along?6:0),'#5f6a6a'));} // cable knots, transformers
   const pm=new THREE.Mesh(boxesGeometry(pb,false),new THREE.MeshLambertMaterial({vertexColors:true}));pm.castShadow=true;scene.add(pm);
   // connect neighbouring poles on the same side of a street, plus some spans across the street
@@ -158,8 +163,8 @@ function buildRoads(scene){
   // elevated metro viaduct over CDA Avenue with two stations (decorative)
   const vb=[],VX=47*T,VY0=9*T,VY1=45*T,DH=62;
   vb.push(B(38,6,VY1-VY0,VX,DH,(VY0+VY1)/2,'#c9c4b8'));vb.push(B(4,6,VY1-VY0,VX-19,DH+6,(VY0+VY1)/2,'#b0aa9c'),B(4,6,VY1-VY0,VX+19,DH+6,(VY0+VY1)/2,'#b0aa9c'));
-  for(let z=VY0+T;z<VY1;z+=3*T){const zr=Math.floor(z/T);if(Math.abs(z/T-RAIL_ROW-0.5)<1.2||isRoadLine(zr,RL_Y)||isRoadLine(zr-1,RL_Y)||isRoadLine(zr+1,RL_Y))continue;vb.push(B(10,DH,10,VX,0,z,'#bdb8ad'),B(30,6,14,VX,DH-6,z,'#aaa496'));}
-  for(const sz of[18.5*T,40.5*T]){vb.push(B(70,4,4*T,VX,DH+12,sz,'#d35400'),B(60,10,4*T,VX,DH,sz,'#e5e0d3'),B(14,DH,8,VX-30,0,sz-T,'#bdb8ad'),B(14,DH,8,VX+30,0,sz+T,'#bdb8ad'));}
+  for(let z=VY0+T;z<VY1;z+=3*T){const zr=Math.floor(z/T);if(Math.abs(z/T-RAIL_ROW-0.5)<1.2||isRoadLine(zr,RL_Y)||isRoadLine(zr-1,RL_Y)||isRoadLine(zr+1,RL_Y))continue;obc(VX,z,10,10);vb.push(B(10,DH,10,VX,0,z,'#bdb8ad'),B(30,6,14,VX,DH-6,z,'#aaa496'));}
+  for(const sz of[18.5*T,40.5*T]){vb.push(B(132,4,4*T,VX,DH+12,sz,'#d35400'),B(124,10,4*T,VX,DH,sz,'#e5e0d3'));for(const sx of[-1,1])for(const dz of[-1,1]){vb.push(B(8,DH,8,VX+sx*56,0,sz+dz*T,'#bdb8ad'));obc(VX+sx*56,sz+dz*T,8,8);}}
   const vm=new THREE.Mesh(boxesGeometry(vb,false),new THREE.MeshLambertMaterial({vertexColors:true}));vm.castShadow=true;vm.receiveShadow=true;scene.add(vm);
   // little metro train running on it
   const mt=new THREE.Group();for(let k=0;k<3;k++){const m=new THREE.Mesh(boxesGeometry([B(26,16,90,0,0,0,'#eceff1'),B(27,5,86,0,7,0,'#22303a'),B(27,2,90,0,3,0,'#c0392b')],false),new THREE.MeshLambertMaterial({vertexColors:true}));m.position.z=(k-1)*94;m.castShadow=true;mt.add(m);}
@@ -283,20 +288,20 @@ function buildStreetLife(scene){
     let road=null;for(const [dx,dy] of[[0,-1],[0,1],[-1,0],[1,0]])if(roadLike(tileAt(x+dx,y+dy))){road=[dx,dy];break;}if(!road)continue;
     used.add(x+','+y);const cx=(x+.5)*T-road[0]*8,cz=(y+.5)*T-road[1]*8,face=Math.atan2(road[1],road[0]);
     if(h<0.035){ // tea stall
-      props.push(B(22,12,14,cx,2.2,cz,'#7a5230'),B(24,2,16,cx,14,cz,'#5a3a20'),B(2,16,2,cx-11,14,cz-7,'#5a3a20'),B(2,16,2,cx+11,14,cz-7,'#5a3a20'),B(2,16,2,cx-11,14,cz+7,'#5a3a20'),B(2,16,2,cx+11,14,cz+7,'#5a3a20'),
+      obc(cx,cz,26,18);obc(cx+road[0]*16,cz+road[1]*16,road[0]?6:20,road[0]?20:6);props.push(B(22,12,14,cx,2.2,cz,'#7a5230'),B(24,2,16,cx,14,cz,'#5a3a20'),B(2,16,2,cx-11,14,cz-7,'#5a3a20'),B(2,16,2,cx+11,14,cz-7,'#5a3a20'),B(2,16,2,cx-11,14,cz+7,'#5a3a20'),B(2,16,2,cx+11,14,cz+7,'#5a3a20'),
         B(28,2,20,cx,30,cz,['#2e86c1','#c0392b','#1e8449'][Math.floor(h*300)%3]),B(4,4,4,cx-4,16,cz,'#c0c0c0'),B(2,3,2,cx+4,16,cz-3,'#ffffff'),B(2,3,2,cx+7,16,cz-3,'#ffffff'),
         B(20,5,5,cx+road[0]*16,2.2,cz+road[1]*16,'#6d4c2a'));
       R3.vendors.push({x:cx-road[0]*4,y:cz-road[1]*4,a:face,style:'lungi',shirt:'#f4f4f4',id:x*7+y});
       R3.vendors.push({x:cx+road[0]*16,y:cz+road[1]*16,a:face+Math.PI,style:H(x,y,241)<0.5?'shirt':'kurta',shirt:'#5d6d7e',id:x+y*3,sit:true});
     } else { // fruit cart
-      props.push(B(24,4,14,cx,8,cz,'#8b5a2b'),B(2,8,2,cx-10,0,cz-6,'#333'),B(2,8,2,cx+10,0,cz+6,'#333'),B(30,1.5,1.5,cx,10,cz-8,'#5a3a20'));
+      obc(cx,cz,26,16);props.push(B(24,4,14,cx,8,cz,'#8b5a2b'),B(2,8,2,cx-10,0,cz-6,'#333'),B(2,8,2,cx+10,0,cz+6,'#333'),B(30,1.5,1.5,cx,10,cz-8,'#5a3a20'));
       const FR=['#ff9f1a','#f1c40f','#2ecc71','#e74c3c','#8e44ad'];for(let k=0;k<6;k++)props.push(B(5,4,5,cx-8+(k%3)*8,12,cz-3+Math.floor(k/3)*6,FR[(k+x)%5]));
       R3.vendors.push({x:cx-road[0]*12,y:cz-road[1]*12,a:face,style:'lungi',shirt:'#c0392b',id:x*3+y*11});}}
   // bus stop shelters and dustbins on the main roads
   for(const [i,j] of NODES){const p=nodePos(i,j);if(southBank(p.x/T,p.y/T))continue;const hv=H(i,j,242);
-    if(hv<0.5){const x=p.x+1.8*T,z=p.y-1.35*T;if(sideLike(tileAtP(x,z))){props.push(B(36,2,12,x,24,z,'#c0392b'),B(2,22,2,x-16,2.2,z-5,'#777'),B(2,22,2,x+16,2.2,z-5,'#777'),B(30,3,6,x,6,z-3,'#7a5230'),B(36,10,1,x,12,z-6,'#d8f0ff'));
+    if(hv<0.5){const x=p.x+1.8*T,z=p.y-1.35*T;if(sideLike(tileAtP(x,z))){obc(x,z-3,36,6);props.push(B(36,2,12,x,24,z,'#c0392b'),B(2,22,2,x-16,2.2,z-5,'#777'),B(2,22,2,x+16,2.2,z-5,'#777'),B(30,3,6,x,6,z-3,'#7a5230'),B(36,10,1,x,12,z-6,'#d8f0ff'));
       R3.vendors.push({x:x+6,y:z-1,a:Math.PI/2,style:'shirt',shirt:'#2980b9',id:i*13+j,sit:true});R3.busStops=(R3.busStops||[]).concat([{x,z}]);}}
-    const bx=p.x-1.4*T,bz=p.y+1.45*T;if(sideLike(tileAtP(bx,bz)))props.push(B(6,9,6,bx,2.2,bz,'#1e8449'),B(7,1.5,7,bx,11.2,bz,'#145a32'));}
+    const bx=p.x-1.4*T,bz=p.y+1.45*T;if(sideLike(tileAtP(bx,bz)))obc(bx,bz,6,6),props.push(B(6,9,6,bx,2.2,bz,'#1e8449'),B(7,1.5,7,bx,11.2,bz,'#145a32'));}
   const pm=new THREE.Mesh(boxesGeometry(props,false),new THREE.MeshLambertMaterial({vertexColors:true}));pm.castShadow=true;pm.receiveShadow=true;scene.add(pm);
 
   // shop signs over ground floors that face a footpath; billboards on some tall roofs

@@ -10,7 +10,7 @@ Drive the Port City. Take jobs. Earn taka. Don't get caught.
 
 Or open `index.html` in Chrome (double-click it).
 
-On phones and tablets an on-screen joystick and buttons appear automatically. The yellow ✦ button changes to whatever you can do right now (talk, buy, race, fish…).
+On phones and tablets an on-screen joystick and buttons appear automatically. The yellow ✦ button changes to whatever you can do right now (talk, buy, race, fish…). Small buttons on the side: ⏸ pause, ⛶ full screen, 🎥 camera, 3D switch. Pinch with two fingers to zoom. The game pauses by itself when you leave the tab or lock the phone.
 
 | Key | Action |
 |---|---|
