@@ -187,6 +187,26 @@ function blockType(bx,by,cx,cy){
   if(eastBank(cx,cy)){if(cx>84&&cy<40)return'hill';if(cy>56)return'village';return hash(bx,by,1)<0.25?'park':'bld';}
   return hash(bx,by,1)<0.12?'park':'bld';
 }
+// main roads are 4 lanes wide: the old footpaths become the outer lanes and new footpaths are cut from the blocks
+const WIDE_H=Object.keys(ROAD_NAMES.h).map(Number),WIDE_V=Object.keys(ROAD_NAMES.v).map(Number);
+const wideRow=y=>WIDE_H.some(L=>y===L-1||y===L+2),wideCol=x=>WIDE_V.some(L=>x===L-1||x===L+2);
+function widenMainRoads(){
+  const toRoad=t=>t===SIDE||t===TREE||t===GRASS||t===PARK;
+  const toSide=t=>t===BLD||t===PARK||t===TREE||t===GRASS||t===STALL||t===CONT||t===FIELD||t===PORT;
+  const set=(x,y,t)=>{const i=y*MW+x;map[i]=t;part[i]=0;};
+  for(const L of WIDE_H)for(let x=0;x<MW;x++){
+    if(tileAt(x,L)===ROAD&&toRoad(tileAt(x,L-1)))set(x,L-1,ROAD);
+    if(tileAt(x,L+1)===ROAD&&toRoad(tileAt(x,L+2)))set(x,L+2,ROAD);}
+  for(const L of WIDE_V)for(let y=0;y<MH;y++){
+    if(tileAt(L,y)===ROAD&&toRoad(tileAt(L-1,y)))set(L-1,y,ROAD);
+    if(tileAt(L+1,y)===ROAD&&toRoad(tileAt(L+2,y)))set(L+2,y,ROAD);}
+  for(const L of WIDE_H)for(let x=0;x<MW;x++){
+    if(tileAt(x,L-1)===ROAD&&wideRow(L-1)&&toSide(tileAt(x,L-2))&&L-2>=0)set(x,L-2,SIDE);
+    if(tileAt(x,L+2)===ROAD&&toSide(tileAt(x,L+3)))set(x,L+3,SIDE);}
+  for(const L of WIDE_V)for(let y=0;y<MH;y++){
+    if(tileAt(L-1,y)===ROAD&&toSide(tileAt(L-2,y)))set(L-2,y,SIDE);
+    if(tileAt(L+2,y)===ROAD&&toSide(tileAt(L+3,y)))set(L+3,y,SIDE);}
+}
 const isSea=(x,y)=>!inPoly(x+.5,y+.5,LAND)&&!PIERS.some(([a,b,c,d])=>x>=a&&x<=b&&y>=c&&y<=d);
 function genMap(){
   const ax=ARMY.x0-58; // army base layout is drawn relative to its left edge
@@ -420,12 +440,15 @@ function addWanted(n,why){const before=wanted;wanted=Math.min(5,wanted+n);wanted
 
 // traffic
 function trafficTarget(v){const a=nodePos(v.fi,v.fj),b=nodePos(v.ti,v.tj);const L=Math.hypot(b.x-a.x,b.y-a.y)||1;const dx=(b.x-a.x)/L,dy=(b.y-a.y)/L;
-  return{x:a.x+dx*v.t+dy*T*0.5,y:a.y+dy*v.t-dx*T*0.5,a:Math.atan2(dy,dx),dx,dy,L};}
+  let off=T*0.5;
+  if(v.lane){const wide=v.fj===v.tj?WIDE_H.includes(6+10*v.fj):v.fi===v.ti?WIDE_V.includes(6+10*v.fi):false;
+    if(wide){const ox=a.x+dx*v.t+dy*T*1.5,oy=a.y+dy*v.t-dx*T*1.5;if(tileAtP(ox,oy)===ROAD)off=T*1.5;}}
+  return{x:a.x+dx*v.t+dy*off,y:a.y+dy*v.t-dx*off,a:Math.atan2(dy,dx),dx,dy,L};}
 function spawnTraffic(far){
   for(let tries=0;tries<40;tries++){
     const [i,j]=pick(NODES);const nb=neighbors(i,j);if(!nb.length)continue;const [ti,tj]=pick(nb);
     const r=R();const type=r<.27?'cng':r<.5?'car':r<.64?'bike':r<.78?'rickshaw':r<.9?'bus':'truck';
-    const v=makeVehicle(type,0,0,0);v.ai='traffic';v.fi=i;v.fj=j;v.ti=ti;v.tj=tj;v.t=0;v.t=40+R()*(trafficTarget(v).L-80);v.cruise=v.max*(0.5+R()*0.2);
+    const v=makeVehicle(type,0,0,0);v.ai='traffic';v.fi=i;v.fj=j;v.ti=ti;v.tj=tj;v.t=0;v.t=40+R()*(trafficTarget(v).L-80);v.cruise=v.max*(0.5+R()*0.2);v.lane=R()<(type==='car'?0.3:0.8)?1:0;
     const p=trafficTarget(v);v.x=p.x;v.y=p.y;v.a=p.a;
     const d=Math.hypot(p.x-player.x,p.y-player.y);
     if(far?d<900:d<200)continue;
@@ -1875,16 +1898,26 @@ function drawTiles(x0,y0,x1,y1){
     switch(t){
       case ROAD:{
         ctx.fillStyle='#3b3c42';ctx.fillRect(px,py,T,T);
-        const vr=isRoadLine(x,RL_X),hr=isRoadLine(y,RL_Y);ctx.fillStyle='rgba(255,255,255,.6)';
+        const wc=wideCol(x),wr=wideRow(y);
+        const vr=isRoadLine(x,RL_X)||wc,hr=isRoadLine(y,RL_Y)||wr;ctx.fillStyle='rgba(255,255,255,.6)';
+        const crossRow=q=>isRoadLine(q,RL_Y)||wideRow(q),crossCol=q=>isRoadLine(q,RL_X)||wideCol(q);
         if(vr&&!hr){
-          if(isRoadLine(y-1,RL_Y))for(let k=0;k<5;k++)ctx.fillRect(px+3+k*9,py+2,5,14);
-          else if(isRoadLine(y+1,RL_Y))for(let k=0;k<5;k++)ctx.fillRect(px+3+k*9,py+T-16,5,14);
-          else if(x%10===6){ctx.fillStyle='rgba(255,220,120,.7)';ctx.fillRect(px+T-1.5,py+6,3,14);ctx.fillRect(px+T-1.5,py+30,3,14);}
+          if(crossRow(y-1))for(let k=0;k<5;k++)ctx.fillRect(px+3+k*9,py+2,5,14);
+          else if(crossRow(y+1))for(let k=0;k<5;k++)ctx.fillRect(px+3+k*9,py+T-16,5,14);
+          else{
+            if(x%10===6){ctx.fillStyle='rgba(255,220,120,.7)';ctx.fillRect(px+T-1.5,py+6,3,14);ctx.fillRect(px+T-1.5,py+30,3,14);}
+            if(wc){ctx.fillStyle='rgba(255,255,255,.7)';const lx=x%10===5?px+T-1.5:px-1.5,ex=x%10===5?px+4:px+T-6;
+              ctx.fillRect(lx,py+4,3,20);ctx.fillStyle='rgba(245,245,245,.8)';ctx.fillRect(ex,py,2,T);}
+          }
         } else if(hr&&!vr){
-          if(isRoadLine(x-1,RL_X))for(let k=0;k<5;k++)ctx.fillRect(px+2,py+3+k*9,14,5);
-          else if(isRoadLine(x+1,RL_X))for(let k=0;k<5;k++)ctx.fillRect(px+T-16,py+3+k*9,14,5);
+          if(crossCol(x-1))for(let k=0;k<5;k++)ctx.fillRect(px+2,py+3+k*9,14,5);
+          else if(crossCol(x+1))for(let k=0;k<5;k++)ctx.fillRect(px+T-16,py+3+k*9,14,5);
           else if(y===6){ctx.fillStyle='#f5c518';ctx.fillRect(px,py+T-4,T,3);ctx.fillRect(px,py+T+1,T,3);} // Link Road: double yellow
-          else if(y%10===6){ctx.fillStyle='rgba(255,220,120,.7)';ctx.fillRect(px+6,py+T-1.5,14,3);ctx.fillRect(px+30,py+T-1.5,14,3);}
+          else{
+            if(y%10===6){ctx.fillStyle='rgba(255,220,120,.7)';ctx.fillRect(px+6,py+T-1.5,14,3);ctx.fillRect(px+30,py+T-1.5,14,3);}
+            if(wr){ctx.fillStyle='rgba(255,255,255,.7)';const ly=y%10===5?py+T-1.5:py-1.5,ey=y%10===5?py+4:py+T-6;
+              ctx.fillRect(px+4,ly,20,3);ctx.fillStyle='rgba(245,245,245,.8)';ctx.fillRect(px,ey,T,2);}
+          }
         }
         break;}
       case BRIDGE:
@@ -2792,7 +2825,7 @@ document.getElementById('newgame').onclick=()=>{if(confirm('Erase your saved gam
 let hadSave=false;
 
 function initWorld(){
-  genMap();buildRoadGraph();placeOnShore();buildMini();
+  genMap();widenMainRoads();buildRoadGraph();placeOnShore();buildMini();
   const s=AGRABAD;player.x=s.x;player.y=s.y;player.a=Math.PI/2;
   vehicles.push(makeVehicle('cng',37.6*T,38.6*T,Math.PI/2));
   ensureSpecials(true);
