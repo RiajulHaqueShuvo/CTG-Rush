@@ -208,6 +208,35 @@ function buildRoads(scene){
   mt.position.set(VX,DH+6,VY0+200);scene.add(mt);R3.metro={g:mt,z:VY0+200,dir:1,y0:VY0+150,y1:VY1-150,wait:0};
 }
 
+// ---------- 1c. traffic signals: a pole on each corner, the light faces the cars that stop there ----------
+function buildSignals(scene){
+  const {B,boxesGeometry}=L();const body=[],lamps={h:{r:[],y:[],g:[]},v:{r:[],y:[],g:[]}};const PH=40;
+  for(const key of SIGNALS){const [i,j]=key.split(',').map(Number),p=nodePos(i,j),hx=crossHalf('h',i,j),hz=crossHalf('v',i,j);
+    // [corner x, corner z, which lights, arm direction x/z, light faces]
+    const corners=[[-1,-1,'h',[0,1],[-1,0]],[1,1,'h',[0,-1],[1,0]],[1,-1,'v',[-1,0],[0,-1]],[-1,1,'v',[1,0],[0,1]]];
+    for(const [sx,sz,ax,arm,face] of corners){const cx=p.x+sx*(hx+10),cz=p.y+sz*(hz+10);
+      body.push(B(2.6,PH,2.6,cx,0,cz,'#2f3337'),B(4,3,4,cx,0,cz,'#555'));obc(cx,cz,5,5);
+      const reach=(arm[0]?hx:hz)*0.55,ex=cx+arm[0]*reach,ez=cz+arm[1]*reach;
+      body.push(arm[0]?B(reach+2,1.6,1.6,(cx+ex)/2,PH-3,cz,'#2f3337'):B(1.6,1.6,reach+2,cx,PH-3,(cz+ez)/2,'#2f3337'));
+      // the head hangs from the end of the arm; a small second head sits low on the pole
+      for(const [hx_,hz_,hy,sc] of[[ex,ez,PH-17,1],[cx,cz,18,0.75]]){
+        const w=face[0]?3.4*sc:5.6*sc,d=face[0]?5.6*sc:3.4*sc;body.push({x0:hx_-w/2,x1:hx_+w/2,z0:hz_-d/2,z1:hz_+d/2,y0:hy,y1:hy+15*sc,c:'#1b1d20'});
+        const fx=hx_+face[0]*(w/2+0.3),fz=hz_+face[1]*(d/2+0.3);
+        ['r','y','g'].forEach((c,k)=>{const y=hy+(11.5-k*4.4)*sc,r=1.6*sc;
+          lamps[ax][c].push(face[0]?{x0:fx-0.3,x1:fx+0.3,z0:fz-r,z1:fz+r,y0:y-r,y1:y+r,c:'#ffffff'}:{x0:fx-r,x1:fx+r,z0:fz-0.3,z1:fz+0.3,y0:y-r,y1:y+r,c:'#ffffff'});
+          // little visor over each light
+          {const vx=fx+face[0]*0.9,vz=fz+face[1]*0.9;body.push(face[0]?{x0:vx-0.9,x1:vx+0.9,z0:fz-r-0.3,z1:fz+r+0.3,y0:y+r,y1:y+r+0.5,c:'#111'}:{x0:fx-r-0.3,x1:fx+r+0.3,z0:vz-0.9,z1:vz+0.9,y0:y+r,y1:y+r+0.5,c:'#111'});}});
+      }}}
+  if(!body.length)return;
+  const bm=new THREE.Mesh(boxesGeometry(body,false),new THREE.MeshLambertMaterial({vertexColors:true}));bm.castShadow=true;scene.add(bm);
+  R3.sig={};const COL={r:0xff3b30,y:0xffc300,g:0x2ee66b};
+  for(const ax of['h','v']){R3.sig[ax]={};for(const c of['r','y','g']){const m=new THREE.MeshBasicMaterial({color:COL[c]});R3.sig[ax][c]=m;scene.add(new THREE.Mesh(boxesGeometry(lamps[ax][c],false),m));}}
+}
+function updateSignals(){
+  if(!R3.sig)return;const DIM={r:0x3a1010,y:0x3a3010,g:0x103a1a},ON={r:0xff3b30,y:0xffc300,g:0x2ee66b};
+  for(const ax of['h','v']){const st=sigState(ax);for(const c of['r','y','g'])R3.sig[ax][c].color.setHex(st===c?ON[c]:DIM[c]);}
+}
+
 // ---------- 2. people: walking, with arms and legs ----------
 const STYLE=['shirt','lungi','saree','burqa','shirt','lungi','kurta'];
 const SKIN=['#8d5a3b','#a26a45','#6f4a33','#b97d55','#7c4f33'];
@@ -267,7 +296,8 @@ function updatePeople2(){
   // you, on foot
   if(!player.car&&!player.train){const lk=R3.playerLook||(R3.playerLook={st:'shirt',skin:'#9a6644',legs:'#1c2833',hair:'#111',scale:1});lk.top=player.shirt||'#ff7a1a';
     const mv=keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD||keys.ArrowUp||keys.ArrowDown||keys.ArrowLeft||keys.ArrowRight;
-    drawPerson3(i++,player.x,raise(player.x,player.y),player.y,player.a,mv?Math.sin(player.walk||0)*0.7:0,lk,false,false);}
+    if(player.swim)drawPerson3(i++,player.x,-17+Math.sin(frame*0.1)*0.8,player.y,player.a,Math.sin(frame*(mv?0.2:0.07))*0.9,lk,false,false); // swimming: only head and shoulders above the water
+    else drawPerson3(i++,player.x,raise(player.x,player.y),player.y,player.a,mv?Math.sin(player.walk||0)*0.7:0,lk,false,false);}
   for(const k in PP){if(k==='N')continue;const m=PP[k];m.count=m.userData.pair?i*2:i;m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;}
 }
 
@@ -287,7 +317,7 @@ function buildWheels(scene){
 }
 function updateWheels(){
   if(!WH)return;let n=0,m=0;const me=player.car||player;
-  for(const v of vehicles){const o=v._o3;if(!o||!o.visible||v.wreck||v.alt>0)continue;if(Math.abs(v.x-me.x)>900||Math.abs(v.y-me.y)>900)continue;
+  for(const v of vehicles){const o=v._o3;if(!o||!o.visible||v.wreck||v.alt>0||v.sink>0)continue;if(Math.abs(v.x-me.x)>900||Math.abs(v.y-me.y)>900)continue;
     v._spin=(v._spin||0)+(v.ai==='traffic'?v.speed:v.speed)/5;
     const spec=WHEELS[v.type];
     if(spec&&n<396){for(const [fx,fz] of spec){const z=fz===0?0:Math.sign(fz)*(v.h/2-1);M.makeRotationY(-v.a).setPosition(v.x,0,v.y);
@@ -409,12 +439,12 @@ R3.brickTexture=brickTex;
 
 // ---------- hooks used by render3d.js ----------
 R3.buildStreet=function(scene){
-  FLOOR_=L().FLOOR;paintRoadDecals();buildRoads(scene);buildPeople2(scene);buildWheels(scene);buildStreetLife(scene);
+  FLOOR_=L().FLOOR;paintRoadDecals();buildRoads(scene);buildSignals(scene);buildPeople2(scene);buildWheels(scene);buildStreetLife(scene);
 };
 R3.updatePeople2=updatePeople2;
 R3.decorateVehicle=decorateVehicle;
 R3.updateStreet=function(){
-  updateWheels();
+  updateWheels();updateSignals();
   const dk=darkness();if(R3.signMat)R3.signMat.emissiveIntensity=0.55*dk;if(R3.shopMat)R3.shopMat.emissiveIntensity=0.85*dk;if(R3.adMat)R3.adMat.emissiveIntensity=0.7*dk;
   const mt=R3.metro;if(mt){if(mt.wait>0)mt.wait--;else{mt.z+=mt.dir*3.2;if(mt.z>mt.y1||mt.z<mt.y0){mt.dir*=-1;mt.wait=240;}}mt.g.position.z=mt.z;}
 };

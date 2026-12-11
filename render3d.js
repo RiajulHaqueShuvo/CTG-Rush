@@ -429,7 +429,7 @@ R3.init=function(){
     c.position.set(hash(k,1,96)*MW*T*1.4-MW*T*0.2,1500+hash(k,2,97)*500,hash(k,3,98)*MH*T*1.4-MH*T*0.2);const s=900+hash(k,4,99)*900;c.scale.set(s,s*0.42,1);scene.add(c);R3.clouds.push(c);}
   // flood water planes
   R3.floods=FLOOD.map(z=>{const m=new THREE.Mesh(new THREE.PlaneGeometry((z.x1-z.x0+1)*T,(z.y1-z.y0+1)*T).rotateX(-Math.PI/2),new THREE.MeshLambertMaterial({color:0x46738c,transparent:true,opacity:0,depthWrite:false}));
-    m.position.set((z.x0+z.x1+1)/2*T,2,(z.y0+z.y1+1)/2*T);scene.add(m);return m;});
+    m.position.set((z.x0+z.x1+1)/2*T,2,(z.y0+z.y1+1)/2*T);scene.add(m);return m;}); // rises with the flood: knee-deep water covers the wheels
   buildCity(scene);buildPeople(scene);
   if(R3.buildStreet)try{R3.buildStreet(scene);R3.street=true;}catch(e){console.warn('street',e);}
   // player on foot
@@ -462,8 +462,15 @@ R3.init=function(){
 R3.resize=function(){if(!R3.renderer)return;const s=R3.quality>=2?1:R3.quality===1?0.8:0.65;R3.renderer.setSize(Math.max(1,Math.round(VW*s)),Math.max(1,Math.round(VH*s)),false);
   const c=R3.renderer.domElement;c.style.width=VW+'px';c.style.height=VH+'px';R3.cam.aspect=VW/Math.max(1,VH);R3.cam.updateProjectionMatrix();};
 // quality drops automatically if the frame rate is low (2 = full, 1 = no shadows + 80% res, 0 = 65% res)
+R3.manualQ=null;R3.fogScale=1;
+R3.setGraphics=function(mode){
+  if(!R3.ready)return;const q=mode==='auto'?2:{low:0,medium:1,high:2}[mode];R3.manualQ=mode==='auto'?null:q;R3.upgradeOk=true;
+  R3.quality=q;R3.renderer.shadowMap.enabled=q>=2;R3.resize();R3.scene.traverse(o=>{if(o.material)o.material.needsUpdate=true;});
+  R3.fogScale=q===0?0.55:q===1?0.8:1;R3.cam.far=q===0?3000:q===1?5000:8000;R3.cam.updateProjectionMatrix();R3.qTimer=-200;
+};
 function adaptQuality(){
   const now=performance.now(),dt=now-R3.lastT;R3.lastT=now;if(dt>0&&dt<500)R3.fps=R3.fps*0.95+(1000/dt)*0.05;
+  if(R3.manualQ!==null)return;
   if(++R3.qTimer<120)return;R3.qTimer=0;
   if(R3.fps<30&&R3.quality>0){R3.quality--;R3.upgradeOk=false;R3.renderer.shadowMap.enabled=R3.quality>=2;R3.resize();R3.scene.traverse(o=>{if(o.material)o.material.needsUpdate=true;});toast('3D quality lowered for smoother play','#9be7ff');}
   else if(R3.fps>57&&R3.quality<2&&R3.upgradeOk!==false){R3.quality++;R3.renderer.shadowMap.enabled=R3.quality>=2;R3.resize();}
@@ -479,6 +486,7 @@ function updateCamera(){
   const flying=player.car&&player.car.alt>0;
   let dist=player.car?(['bus','truck','firetruck'].includes(me.type)?170:me.type==='bike'||me.type==='rickshaw'?96:116):92;
   if(flying)dist=me.type==='heli'?240:360;dist*=R3.zoom;
+  if(player.car&&!flying)dist*=1+0.16*clamp(Math.abs(me.speed)/Math.max(1,me.max||6),0,1);
   const ty=(me.alt||0)*(ALT[me.type]||0);
   if(!camInit){camYaw=a;camInit=true;}
   const moving=player.car?Math.abs(me.speed)>0.4:true;
@@ -486,10 +494,15 @@ function updateCamera(){
   const c=R3.cam;
   if(R3.camMode===2){c.position.set(me.x,900*R3.zoom+ty,me.y+260*R3.zoom);c.lookAt(me.x,ty,me.y);return;}
   // don't let the camera end up inside a building behind you: pull it closer instead
-  if(!flying){for(let k=24;k<dist;k+=12){if(tileAtP(me.x-Math.cos(camYaw)*k,me.y-Math.sin(camYaw)*k)===BLD){dist=Math.max(45,k-18);break;}}}
+  if(!flying){const propAt=(x,z)=>{const l=R3.obst&&R3.obst.get(Math.floor(z/T)*MW+Math.floor(x/T));return !!l&&l.some(b=>x>b.x0-5&&x<b.x1+5&&z>b.y0-5&&z<b.y1+5&&b.x1-b.x0<30&&b.y1-b.y0<30);};
+    for(let k=24;k<dist;k+=6){const px=me.x-Math.cos(camYaw)*k,pz=me.y-Math.sin(camYaw)*k;if(tileAtP(px,pz)===BLD||propAt(px,pz)){dist=Math.max(45,k-(tileAtP(px,pz)===BLD?18:10));break;}}}
   const h=R3.camMode===1?dist*1.1:flying?dist*0.42:dist*0.3;
   const tx=me.x-Math.cos(camYaw)*dist,tz=me.y-Math.sin(camYaw)*dist;
   c.position.lerp(tmpP.set(tx,ty+h+14,tz),0.18);
+  const spF=player.car&&!flying?clamp(Math.abs(me.speed)/Math.max(1,me.max||6),0,1.2):0;
+  const fovT=R3.camMode===0?62+11*spF:62;if(Math.abs(c.fov-fovT)>0.05){c.fov+=(fovT-c.fov)*0.06;c.updateProjectionMatrix();}
+  if(typeof SETTINGS==='undefined'||SETTINGS.shake){const sh=(typeof shake!=='undefined'?shake:0)*0.45+(spF>0.8?(spF-0.8)*2.2:0);
+    if(sh>0.01){c.position.x+=(Math.random()-.5)*sh;c.position.y+=(Math.random()-.5)*sh*0.7;c.position.z+=(Math.random()-.5)*sh;}}
   const ahead=flying||R3.camMode===1?40:150;c.lookAt(me.x+Math.cos(camYaw)*ahead,ty+(flying||R3.camMode===1?16:20),me.y+Math.sin(camYaw)*ahead);
 }
 function lighting(){
@@ -505,13 +518,13 @@ function lighting(){
     R3.sunSpr.material.color.set(dusk>0.3?0xffa860:0xfff2c0);R3.sunSpr.material.opacity=(1-rain*0.8);
     R3.moonSpr.position.set(cp.x-2600,cp.y+2000,cp.z-2200);R3.moonSpr.visible=dk>0.3;R3.moonSpr.material.opacity=dk*(1-rain*0.7);
     for(const c of R3.clouds){c.position.x+=0.35;if(c.position.x>MW*T*1.3)c.position.x=-MW*T*0.3;c.material.opacity=(0.85-dk*0.65)*(1+rain*0.3);c.material.color.copy(col('#ffffff')).lerp(col('#6b7785'),rain*0.7).lerp(col('#262c3a'),dk);}
-    R3.waterTex.offset.x+=0.0009;R3.waterTex.offset.y+=0.0005;R3.waterMat.color.copy(col('#1f5f86')).lerp(col('#0a1a2e'),dk*0.8);R3.waterMat.specular.copy(col('#9fd0ee')).multiplyScalar(1-dk*0.7);}R3.scene.fog.color.copy(tmpC);R3.scene.fog.near=900-rain*400;R3.scene.fog.far=3200-rain*1400;
+    R3.waterTex.offset.x+=0.0009;R3.waterTex.offset.y+=0.0005;R3.waterMat.color.copy(col('#1f5f86')).lerp(col('#0a1a2e'),dk*0.8);R3.waterMat.specular.copy(col('#9fd0ee')).multiplyScalar(1-dk*0.7);}R3.scene.fog.color.copy(tmpC);R3.scene.fog.near=(900-rain*400)*R3.fogScale;R3.scene.fog.far=(3200-rain*1400)*R3.fogScale;
   R3.hemi.intensity=0.78-0.55*dk-0.2*rain;R3.sun.intensity=Math.max(0.08,0.85-0.75*dk-0.4*rain);
   R3.sun.color.set(dk>0.6?0x8fa4ff:dusk>0.3?0xffb070:0xfff1d6);
   R3.bmats.forEach((m,i)=>m.emissiveIntensity=(i===2?0.6:0.9)*dk);R3.glowMat.opacity=0.9*dk;R3.lampMat.color.setScalar(0.45+0.55*dk);
   R3.beamMat.opacity=0.13*dk;
   const on=(frame>>3)%2;R3.flashA.color.set(on?0xff2d2d:0x550000);R3.flashB.color.set(on?0x220044:0x2d6bff);
-  for(let k=0;k<R3.floods.length;k++)R3.floods[k].material.opacity=0.65*weather.flood;
+  for(let k=0;k<R3.floods.length;k++){const f=R3.floods[k];f.material.opacity=Math.min(0.88,1.3*weather.flood);f.position.y=1+8.5*clamp((weather.flood-0.1)/0.5,0,1);f.visible=weather.flood>0.02;}
 }
 function updateVehicles(){
   const seen=new Set();const me=player.car||player;
@@ -519,6 +532,17 @@ function updateVehicles(){
     const far=Math.abs(v.x-me.x)>1500||Math.abs(v.y-me.y)>1500;
     if(far&&!(v.alt>0)){if(v._o3)v._o3.visible=false;seen.add(v);continue;}
     const o=vehicleObject(v);o.visible=true;seen.add(v);setPose(o,v.x,v.y,v.a,v.alt,v.type);
+    if(!FLYERS.has(v.type)&&!v.wreck){
+      const da=wrapA(v.a-(v._pa===undefined?v.a:v._pa)),dv=v.speed-(v._ps===undefined?v.speed:v._ps);v._pa=v.a;v._ps=v.speed;
+      const bike=v.type==='bike',heavy=v.type==='bus'||v.type==='truck'||v.type==='firetruck';
+      const rollT=bike?clamp(da*v.speed*1.3,-0.42,0.42):clamp(-da*v.speed*(heavy?0.32:0.26),-0.12,0.12);
+      const pitchT=clamp(dv*(heavy?0.18:0.26),-0.09,0.05);
+      v._roll=(v._roll||0)+(rollT-(v._roll||0))*0.14;v._pitch=(v._pitch||0)+(pitchT-(v._pitch||0))*0.12;
+      o.rotation.order='YXZ';o.rotation.x=v._roll;o.rotation.z=v._pitch;
+      if(v.type==='cng'||v.type==='rickshaw'||v.type==='bus')o.position.y+=Math.sin(frame*0.8+v.x*0.05)*0.22*Math.min(1,Math.abs(v.speed)/3);
+    }
+    if(v.sink>0){o.visible=!v.sunk||v.sunkT<30;o.position.y=0.6-v.sink*34-(v.sunk?v.sunkT*0.4:0);o.rotation.order='YXZ';o.rotation.z=-v.sink*0.35;o.rotation.x=Math.sin(frame*0.05)*0.04;}
+    else if(!FLYERS.has(v.type)&&v.type!=='boat'&&floodedAt(v.x,v.y))o.position.y+=Math.sin(frame*0.12+v.x*0.03)*0.3*Math.min(1,Math.abs(v.speed)/2);
     if(o.userData.rotor)o.userData.rotor.rotation.y=(v.rotor||0)*2;
     if(o.userData.bar)o.userData.bar.forEach(m=>m.visible=!v.wreck&&(v.ai==='police'||v===player.car||v.ai==='roadblock'));
     if(o.userData.beam)o.userData.beam.visible=!v.wreck&&darkness()>0.2;
