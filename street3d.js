@@ -121,6 +121,9 @@ function bannerAtlas(){return canvasTex(512,256,(g)=>{BANNERS.forEach((t,k)=>{co
 const OB=new Map();R3.obst=OB;
 function ob(x0,z0,x1,z1){const b={x0,y0:z0,x1,y1:z1};for(let ty=Math.floor(z0/T);ty<=Math.floor(z1/T);ty++)for(let tx=Math.floor(x0/T);tx<=Math.floor(x1/T);tx++){const k=ty*MW+tx;let l=OB.get(k);if(!l)OB.set(k,l=[]);l.push(b);}}
 const obc=(x,z,w,d)=>ob(x-w/2,z-d/2,x+w/2,z+d/2);
+// roofs the camera must stay above (stall canopies, bus shelters, shop awnings): footprint + height of the top
+const CB=new Map();R3.camBlk=CB;
+function cbk(x0,z0,x1,z1,top){const b={x0,z0,x1,z1,top};for(let ty=Math.floor(z0/T);ty<=Math.floor(z1/T);ty++)for(let tx=Math.floor(x0/T);tx<=Math.floor(x1/T);tx++){const k=ty*MW+tx;let l=CB.get(k);if(!l)CB.set(k,l=[]);l.push(b);}}
 
 // ---------- 1. roads: decals painted onto the ground texture ----------
 function paintRoadDecals(){
@@ -248,14 +251,22 @@ function buildPeople2(scene){
   const N=200;const mat=()=>new THREE.MeshLambertMaterial({color:0xffffff});
   const mk=(geo,n2)=>{const m=new THREE.InstancedMesh(geo,mat(),N*(n2||1));m.userData.pair=!!n2;m.castShadow=true;m.frustumCulled=false;m.count=0;scene.add(m);return m;};
   // every part's geometry hangs from its joint (y=0 at hip / shoulder)
+  // rounded body parts (capsules, a round head with eyes and nose, a cap of hair, a flared lungi/saree)
+  const join=list=>{const ps=[],ns=[];for(let g of list){if(g.index)g=g.toNonIndexed();ps.push(...g.attributes.position.array);ns.push(...g.attributes.normal.array);}
+    const m=new THREE.BufferGeometry();m.setAttribute('position',new THREE.Float32BufferAttribute(ps,3));m.setAttribute('normal',new THREE.Float32BufferAttribute(ns,3));return m;};
+  const leg=join([new THREE.CapsuleGeometry(1.45,7,2,6).translate(0,-4.6,0),new THREE.BoxGeometry(4.2,1.6,2.6).translate(1.1,-9.4,0)]); // leg + shoe
+  const arm=join([new THREE.CapsuleGeometry(1.15,6.2,2,6).translate(0,-4,0),new THREE.SphereGeometry(1.35,6,4).translate(0,-8.1,0)]); // arm + hand
+  const torso=new THREE.CapsuleGeometry(3.4,3.2,3,8).scale(0.68,0.85,1).translate(0,4.4,0);           // chest + rounded shoulders
+  const head=join([new THREE.SphereGeometry(2.55,10,7).scale(1,1.08,0.95).translate(0,2.7,0),new THREE.CylinderGeometry(1.1,1.2,1.4,6,1,true).translate(0,0.3,0), // head + neck
+    new THREE.SphereGeometry(0.75,4,3).translate(2.35,2.5,0)]);                                         // nose
+  const face=join([new THREE.SphereGeometry(0.42,4,3).translate(2.2,3.3,0.95),new THREE.SphereGeometry(0.42,4,3).translate(2.2,3.3,-0.95),
+    new THREE.BoxGeometry(0.3,0.25,1.4).translate(2.35,1.65,0)]);                                        // eyes + mouth
+  const hair=new THREE.SphereGeometry(2.8,10,4,0,Math.PI*2,0,Math.PI*0.55).rotateZ(0.6).scale(1.02,1,0.98).translate(-0.1,-1.3,0); // tilted back: forehead and eyes stay clear
   PP={N,
-    leg:mk(new THREE.BoxGeometry(2.8,9.5,2.8).translate(0,-4.75,0),2),
-    arm:mk(new THREE.BoxGeometry(2.3,8,2.3).translate(0,-4,0),2),
-    torso:mk(new THREE.BoxGeometry(4.6,8.5,7).translate(0,4.25,0)),
-    head:mk(new THREE.BoxGeometry(4.6,4.8,4.6).translate(0,2.4,0)),
-    hair:mk(new THREE.BoxGeometry(5,2,5).translate(0,1,0)),
-    skirt:mk(new THREE.BoxGeometry(5.4,1,7.6).translate(0,0.5,0)),
-    drape:mk(new THREE.BoxGeometry(5,7,1.6).translate(0,3.5,0))};
+    leg:mk(leg,2),arm:mk(arm,2),torso:mk(torso),head:mk(head),face:mk(face),hair:mk(hair),
+    skirt:mk(new THREE.CylinderGeometry(3.3,3.9,1,10,1,true).scale(0.8,1,1).translate(0,0.5,0)),
+    drape:mk(new THREE.BoxGeometry(5,7,1.2).translate(0,3.5,0))};
+  PP.skirt.material.side=THREE.DoubleSide;
 }
 function personLook(p){
   if(p._look)return p._look;const h=H((p.x|0)+(p.id||0),(p.y|0),230),k=Math.floor(h*STYLE.length);let st=p.style||STYLE[k];
@@ -269,9 +280,9 @@ function personLook(p){
 }
 function col_(c,f){const k=new THREE.Color(c);k.multiplyScalar(f);return '#'+k.getHexString();}
 const M=new THREE.Matrix4(),Mb=new THREE.Matrix4(),Mj=new THREE.Matrix4(),Rz=new THREE.Matrix4(),Sc=new THREE.Matrix4(),C=new THREE.Color();
-function drawPerson3(i,x,y,z,a,swing,look,down,sit){
-  // base: position + facing (people face +x like the vehicles)
-  Mb.makeRotationY(-a).setPosition(x,y,z);
+function drawPerson3(i,x,y,z,a,swing,look,down,sit,baseM){
+  // base: position + facing (people face +x like the vehicles); riders use their vehicle's matrix
+  if(baseM)Mb.copy(baseM);else Mb.makeRotationY(-a).setPosition(x,y,z);
   if(down){const lie=new THREE.Matrix4().makeRotationZ(Math.PI/2);Mb.multiply(new THREE.Matrix4().makeTranslation(0,3,0)).multiply(lie);}
   Mb.multiply(Sc.makeScale(look.scale,look.scale,look.scale));
   const hip=sit?6:10;
@@ -280,7 +291,8 @@ function drawPerson3(i,x,y,z,a,swing,look,down,sit){
   set('torso',Mj.copy(Mb).multiply(M.makeTranslation(0,hip,0)),look.top);
   for(const s of[-1,1]){Mj.copy(Mb).multiply(M.makeTranslation(0,hip+8,s*4.6)).multiply(Rz.makeRotationZ(-s*swing*0.8));set('arm',Mj.clone(),look.armc||look.skin,s);}
   set('head',Mj.copy(Mb).multiply(M.makeTranslation(0,hip+8.6,0)),look.hood?'#151515':look.skin);
-  set('hair',Mj.copy(Mb).multiply(M.makeTranslation(look.hood?0.4:-0.2,hip+12.6,0)),look.cap?'#f4f4f4':look.hair);
+  set('face',Mj.clone(),look.hood?'#2a2a2a':'#1a120d');
+  set('hair',Mj.copy(Mb).multiply(M.makeTranslation(look.hood?0.2:0,hip+12.6,0)).multiply(Sc.makeScale(1,look.hood?1.5:look.cap?0.8:1,1)),look.cap?'#f4f4f4':look.hair);
   if(look.skirt){Mj.copy(Mb).multiply(M.makeTranslation(0,hip-look.skirtH,0)).multiply(new THREE.Matrix4().makeScale(1,look.skirtH,1));set('skirt',Mj.clone(),look.skirt);}
   else set('skirt',Mj.makeScale(0,0,0),'#000');
   if(look.drape){Mj.copy(Mb).multiply(M.makeTranslation(-0.5,hip+1,0)).multiply(new THREE.Matrix4().makeRotationX(0.5));set('drape',Mj.clone(),look.drape);}
@@ -293,6 +305,14 @@ function updatePeople2(){
     const moving=!p.down;const sw=moving?Math.sin(p.walk||0)*0.65:0;drawPerson3(i++,p.x,raise(p.x,p.y),p.y,p.a,sw,personLook(p),p.down>0,false);}
   // vendors at stalls
   for(const v of R3.vendors||[]){if(i>=N-1)break;if(Math.abs(v.x-me.x)>1000||Math.abs(v.y-me.y)>1000)continue;drawPerson3(i++,v.x,2.2,v.y,v.a,0,personLook(v),false,v.sit);}
+  // riders on bikes and rickshaws: real people sitting on the seat (they lean and bump with the vehicle)
+  for(const v of vehicles){if(i>=N-2)break;if(v.type!=='bike'&&v.type!=='rickshaw')continue;const o=v._o3;if(!o||!o.visible||v.wreck)continue;
+    if(v.ai==='parked'&&v!==player.car)continue;if(Math.abs(v.x-me.x)>900||Math.abs(v.y-me.y)>900)continue;
+    const mine=v===player.car;let lk=mine?(R3.playerLook||(R3.playerLook={st:'shirt',skin:'#9a6644',legs:'#1c2833',hair:'#111',scale:1})):v._rlook;
+    if(mine)lk.top=player.shirt||'#ff7a1a';
+    if(!lk){const h=H(v.id||0,(v.color||'').length,240);lk=v._rlook={st:'shirt',skin:SKIN[Math.floor(h*SKIN.length)],top:v.rider||'#ecf0f1',legs:PANTS[Math.floor(h*31)%PANTS.length],hair:'#121212',scale:1,cap:v.type==='rickshaw'&&h<0.3};}
+    o.updateMatrixWorld();const seat=v.type==='bike'?[-2,6.5]:[6,7];
+    drawPerson3(i++,0,0,0,0,v.type==='rickshaw'?Math.sin(frame*0.25*Math.min(1,Math.abs(v.speed||0)))*0.25:0,lk,false,true,Mj.copy(o.matrixWorld).multiply(M.makeTranslation(seat[0],seat[1],0)));}
   // you, on foot
   if(!player.car&&!player.train){const lk=R3.playerLook||(R3.playerLook={st:'shirt',skin:'#9a6644',legs:'#1c2833',hair:'#111',scale:1});lk.top=player.shirt||'#ff7a1a';
     const mv=keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD||keys.ArrowUp||keys.ArrowDown||keys.ArrowLeft||keys.ArrowRight;
@@ -355,18 +375,18 @@ function buildStreetLife(scene){
     let road=null;for(const [dx,dy] of[[0,-1],[0,1],[-1,0],[1,0]])if(roadLike(tileAt(x+dx,y+dy))){road=[dx,dy];break;}if(!road)continue;
     used.add(x+','+y);const cx=(x+.5)*T-road[0]*8,cz=(y+.5)*T-road[1]*8,face=Math.atan2(road[1],road[0]);
     if(h<0.035){ // tea stall
-      obc(cx,cz,26,18);obc(cx+road[0]*16,cz+road[1]*16,road[0]?6:20,road[0]?20:6);props.push(B(22,12,14,cx,2.2,cz,'#7a5230'),B(24,2,16,cx,14,cz,'#5a3a20'),B(2,16,2,cx-11,14,cz-7,'#5a3a20'),B(2,16,2,cx+11,14,cz-7,'#5a3a20'),B(2,16,2,cx-11,14,cz+7,'#5a3a20'),B(2,16,2,cx+11,14,cz+7,'#5a3a20'),
+      obc(cx,cz,26,18);obc(cx+road[0]*16,cz+road[1]*16,road[0]?6:20,road[0]?20:6);cbk(cx-14,cz-10,cx+14,cz+10,32);props.push(B(22,12,14,cx,2.2,cz,'#7a5230'),B(24,2,16,cx,14,cz,'#5a3a20'),B(2,16,2,cx-11,14,cz-7,'#5a3a20'),B(2,16,2,cx+11,14,cz-7,'#5a3a20'),B(2,16,2,cx-11,14,cz+7,'#5a3a20'),B(2,16,2,cx+11,14,cz+7,'#5a3a20'),
         B(28,2,20,cx,30,cz,['#2e86c1','#c0392b','#1e8449'][Math.floor(h*300)%3]),B(4,4,4,cx-4,16,cz,'#c0c0c0'),B(2,3,2,cx+4,16,cz-3,'#ffffff'),B(2,3,2,cx+7,16,cz-3,'#ffffff'),
         B(20,5,5,cx+road[0]*16,2.2,cz+road[1]*16,'#6d4c2a'));
       R3.vendors.push({x:cx-road[0]*4,y:cz-road[1]*4,a:face,style:'lungi',shirt:'#f4f4f4',id:x*7+y});
       R3.vendors.push({x:cx+road[0]*16,y:cz+road[1]*16,a:face+Math.PI,style:H(x,y,241)<0.5?'shirt':'kurta',shirt:'#5d6d7e',id:x+y*3,sit:true});
     } else { // fruit cart
-      obc(cx,cz,26,16);props.push(B(24,4,14,cx,8,cz,'#8b5a2b'),B(2,8,2,cx-10,0,cz-6,'#333'),B(2,8,2,cx+10,0,cz+6,'#333'),B(30,1.5,1.5,cx,10,cz-8,'#5a3a20'));
+      obc(cx,cz,26,16);cbk(cx-15,cz-9,cx+15,cz+9,22);props.push(B(24,4,14,cx,8,cz,'#8b5a2b'),B(2,8,2,cx-10,0,cz-6,'#333'),B(2,8,2,cx+10,0,cz+6,'#333'),B(30,1.5,1.5,cx,10,cz-8,'#5a3a20'));
       const FR=['#ff9f1a','#f1c40f','#2ecc71','#e74c3c','#8e44ad'];for(let k=0;k<6;k++)props.push(B(5,4,5,cx-8+(k%3)*8,12,cz-3+Math.floor(k/3)*6,FR[(k+x)%5]));
       R3.vendors.push({x:cx-road[0]*12,y:cz-road[1]*12,a:face,style:'lungi',shirt:'#c0392b',id:x*3+y*11});}}
   // bus stop shelters and dustbins on the main roads
   for(const [i,j] of NODES){const p=nodePos(i,j);if(southBank(p.x/T,p.y/T))continue;const hv=H(i,j,242);
-    if(hv<0.5){const x=p.x+1.8*T,z=p.y-1.35*T;if(sideLike(tileAtP(x,z))){obc(x,z-3,36,6);props.push(B(36,2,12,x,24,z,'#c0392b'),B(2,22,2,x-16,2.2,z-5,'#777'),B(2,22,2,x+16,2.2,z-5,'#777'),B(30,3,6,x,6,z-3,'#7a5230'),B(36,10,1,x,12,z-6,'#d8f0ff'));
+    if(hv<0.5){const x=p.x+1.8*T,z=p.y-1.35*T;if(sideLike(tileAtP(x,z))){obc(x,z-3,36,6);cbk(x-18,z-6,x+18,z+6,26);props.push(B(36,2,12,x,24,z,'#c0392b'),B(2,22,2,x-16,2.2,z-5,'#777'),B(2,22,2,x+16,2.2,z-5,'#777'),B(30,3,6,x,6,z-3,'#7a5230'),B(36,10,1,x,12,z-6,'#d8f0ff'));
       R3.vendors.push({x:x+6,y:z-1,a:Math.PI/2,style:'shirt',shirt:'#2980b9',id:i*13+j,sit:true});R3.busStops=(R3.busStops||[]).concat([{x,z}]);}}
     const bx=p.x-1.4*T,bz=p.y+1.45*T;if(sideLike(tileAtP(bx,bz)))obc(bx,bz,6,6),props.push(B(6,9,6,bx,2.2,bz,'#1e8449'),B(7,1.5,7,bx,11.2,bz,'#145a32'));}
   const pm=new THREE.Mesh(boxesGeometry(props,false),new THREE.MeshLambertMaterial({vertexColors:true}));pm.castShadow=true;pm.receiveShadow=true;scene.add(pm);
@@ -388,10 +408,10 @@ function buildStreetLife(scene){
         if(sd==='w')shopQ.push(wallQuad(x0-o,z0,x0-o,z1,0,SH,[-1,0,0],[u0,0,u0+ul,1]));
         // tin awnings over some shops
         for(let a=0;a<Math.floor(len/36);a++){if(H(g.id+a,sd.charCodeAt(0),252)<0.45)continue;const c=AW[Math.floor(H(g.id,a,253)*AW.length)],p0=a*36+3,p1=a*36+33,dep=9;
-          if(sd==='s')balc.push({x0:x0+p0,x1:x0+p1,z0:z1+1,z1:z1+1+dep,y0:SH+0.5,y1:SH+1.5,c});
-          if(sd==='n')balc.push({x0:x1-p1,x1:x1-p0,z0:z0-1-dep,z1:z0-1,y0:SH+0.5,y1:SH+1.5,c});
-          if(sd==='e')balc.push({x0:x1+1,x1:x1+1+dep,z0:z0+p0,z1:z0+p1,y0:SH+0.5,y1:SH+1.5,c});
-          if(sd==='w')balc.push({x0:x0-1-dep,x1:x0-1,z0:z1-p1,z1:z1-p0,y0:SH+0.5,y1:SH+1.5,c});}}
+          if(sd==='s')cbk(x0+p0,z1+1,x0+p1,z1+1+dep,SH+1.5),balc.push({x0:x0+p0,x1:x0+p1,z0:z1+1,z1:z1+1+dep,y0:SH+0.5,y1:SH+1.5,c});
+          if(sd==='n')cbk(x1-p1,z0-1-dep,x1-p0,z0-1,SH+1.5),balc.push({x0:x1-p1,x1:x1-p0,z0:z0-1-dep,z1:z0-1,y0:SH+0.5,y1:SH+1.5,c});
+          if(sd==='e')cbk(x1+1,z0+p0,x1+1+dep,z0+p1,SH+1.5),balc.push({x0:x1+1,x1:x1+1+dep,z0:z0+p0,z1:z0+p1,y0:SH+0.5,y1:SH+1.5,c});
+          if(sd==='w')cbk(x0-1-dep,z1-p1,x0-1,z1-p0,SH+1.5),balc.push({x0:x0-1-dep,x1:x0-1,z0:z1-p1,z1:z1-p0,y0:SH+0.5,y1:SH+1.5,c});}}
       if(sd==='s')signQ.push(wallQuad(mid-sw/2,z1+1.4,mid+sw/2,z1+1.4,SY0,SY1,[0,0,1],uvw));
       if(sd==='n')signQ.push(wallQuad(mid+sw/2,z0-1.4,mid-sw/2,z0-1.4,SY0,SY1,[0,0,-1],uvw));
       if(sd==='e')signQ.push(wallQuad(x1+1.4,mid+sw/2,x1+1.4,mid-sw/2,SY0,SY1,[1,0,0],uvw));

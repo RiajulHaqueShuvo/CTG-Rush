@@ -1,0 +1,6 @@
+Photo detail textures (made grey and resized to 512 px for the game) from Poly Haven, license CC0 (public domain):
+- asphalt.jpg  <- https://polyhaven.com/a/asphalt_02
+- paving.jpg   <- https://polyhaven.com/a/concrete_pavement_02
+- grass.jpg    <- https://polyhaven.com/a/grass_ground
+- plaster.jpg  <- https://polyhaven.com/a/beige_wall_001
+- brick.jpg    <- https://polyhaven.com/a/brick_wall_001
