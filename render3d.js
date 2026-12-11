@@ -455,7 +455,7 @@ R3.init=function(){
   R3.torusGeo=new THREE.TorusGeometry(1,0.07,8,40).rotateX(Math.PI/2);
   R3.packets=new THREE.InstancedMesh(new THREE.BoxGeometry(14,9,10).translate(0,6,0),new THREE.MeshLambertMaterial({color:0xc8a165,emissive:0x332200}),SHUTKI.length||1);R3.packets.frustumCulled=false;scene.add(R3.packets);
   R3.targetMeshes=[];
-  R3.arrow=new THREE.Mesh(new THREE.ConeGeometry(9,24,4).rotateZ(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x4dff88}));scene.add(R3.arrow);
+  R3.arrow=new THREE.Mesh(new THREE.ConeGeometry(4.5,13,4).rotateZ(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x4dff88}));scene.add(R3.arrow);
   R3.lastT=performance.now();R3.fps=60;R3.qTimer=-300; // ignore the one-time shader setup when judging speed
   R3.resize();R3.ready=true;
 };
@@ -480,17 +480,22 @@ function adaptQuality(){
 const tmpM=new THREE.Matrix4(),tmpQ=new THREE.Quaternion(),tmpP=new V3(),tmpS=new V3(),up=new V3(0,1,0),tmpC=new THREE.Color();
 const ALT={plane:520,jet:540,heli:330};
 function setPose(o,x,y,a,alt,type){o.position.set(x,(alt||0)*(ALT[type]||0),y);o.rotation.set(0,-a,0);}
-let camYaw=0,camInit=false;
+let camYaw=0,camInit=false,lookT=0;
+R3.camYaw=()=>camYaw;R3.lookBy=d=>{camYaw+=d;lookT=90;};
 function updateCamera(){
   const me=player.car||player;const a=player.car?me.a:player.a;
   const flying=player.car&&player.car.alt>0;
   let dist=player.car?(['bus','truck','firetruck'].includes(me.type)?170:me.type==='bike'||me.type==='rickshaw'?96:116):92;
   if(flying)dist=me.type==='heli'?240:360;dist*=R3.zoom;
+  if(VH<520&&!flying)dist*=1.25; // small phone screens: sit a little further back so the road ahead is visible
   if(player.car&&!flying)dist*=1+0.16*clamp(Math.abs(me.speed)/Math.max(1,me.max||6),0,1);
   const ty=(me.alt||0)*(ALT[me.type]||0);
   if(!camInit){camYaw=a;camInit=true;}
-  const moving=player.car?Math.abs(me.speed)>0.4:true;
-  if(moving&&!(player.car&&me.speed<-0.4))camYaw+=wrapA(a-camYaw)*(player.car?0.06:0.1);
+  if(lookT>0)lookT--;
+  if(player.car){if(Math.abs(me.speed)>0.4&&me.speed>-0.4&&lookT<=0)camYaw+=wrapA(a-camYaw)*0.05;}
+  else{const mv=Math.hypot(me.x-(R3._px||me.x),me.y-(R3._py||me.y))>0.3;R3._px=me.x;R3._py=me.y;
+    // on foot the camera only swings round slowly when you walk away from it, so sideways steps don't spin the view
+    if(mv&&lookT<=0){const c_=Math.cos(wrapA(a-camYaw));if(c_>-0.5)camYaw+=wrapA(a-camYaw)*0.03*(0.12+0.88*Math.max(0,c_));}}
   const c=R3.cam;
   if(R3.camMode===2){c.position.set(me.x,900*R3.zoom+ty,me.y+260*R3.zoom);c.lookAt(me.x,ty,me.y);return;}
   // don't let the camera end up inside a building behind you: pull it closer instead
@@ -500,7 +505,8 @@ function updateCamera(){
   const tx=me.x-Math.cos(camYaw)*dist,tz=me.y-Math.sin(camYaw)*dist;
   c.position.lerp(tmpP.set(tx,ty+h+14,tz),0.18);
   const spF=player.car&&!flying?clamp(Math.abs(me.speed)/Math.max(1,me.max||6),0,1.2):0;
-  const fovT=R3.camMode===0?62+11*spF:62;if(Math.abs(c.fov-fovT)>0.05){c.fov+=(fovT-c.fov)*0.06;c.updateProjectionMatrix();}
+  const asp=c.aspect||1.5,baseF=asp<1.2?Math.min(88,2*Math.atan(Math.tan(31*Math.PI/180)*1.2/asp)*180/Math.PI):62;
+  const fovT=R3.camMode===0?baseF+11*spF:baseF;if(Math.abs(c.fov-fovT)>0.05){c.fov+=(fovT-c.fov)*0.06;c.updateProjectionMatrix();}
   if(typeof SETTINGS==='undefined'||SETTINGS.shake){const sh=(typeof shake!=='undefined'?shake:0)*0.45+(spF>0.8?(spF-0.8)*2.2:0);
     if(sh>0.01){c.position.x+=(Math.random()-.5)*sh;c.position.y+=(Math.random()-.5)*sh*0.7;c.position.z+=(Math.random()-.5)*sh;}}
   const ahead=flying||R3.camMode===1?40:150;c.lookAt(me.x+Math.cos(camYaw)*ahead,ty+(flying||R3.camMode===1?16:20),me.y+Math.sin(camYaw)*ahead);
@@ -607,7 +613,7 @@ function markers(){
   R3.targetMeshes.forEach((g,k)=>{const t=targets[k];g.visible=!!(t&&t.alive);if(g.visible){g.position.set(t.x,0,t.y);g.rotation.y=Math.PI/2;}});
   // arrow over your head pointing to where you need to go
   const tp=targetPoint();const me=player.car||player;R3.arrow.visible=!!tp&&!showMap;
-  if(tp){const ang=Math.atan2(tp.y-me.y,tp.x-me.x);R3.arrow.position.set(me.x,(me.alt||0)*(ALT[me.type]||0)+(player.car?48:38)+Math.sin(frame*0.12)*3,me.y);R3.arrow.rotation.set(0,-ang,0);R3.arrow.material.color.set(tp.col);R3.tp=tp;}
+  if(tp){const ang=Math.atan2(tp.y-me.y,tp.x-me.x);R3.arrow.position.set(me.x,(me.alt||0)*(ALT[me.type]||0)+(player.car?40:31)+Math.sin(frame*0.12)*1.5,me.y);R3.arrow.rotation.set(0,-ang,0);R3.arrow.material.color.set(tp.col);R3.tp=tp;}
 }
 R3.render=function(){
   if(!R3.ready)return;adaptQuality();
@@ -641,6 +647,6 @@ R3.drawLabels=function(){
   if(near(RACE_START)&&!race)pill(RACE_START.x,RACE_START.y,60,'🏁 STREET RACE','#ffd23f');
   for(const f of fires)if(near(f,1200))pill(f.cx,f.cy,90,'🔥 '+Math.ceil(f.hp)+'%','#ff9f43');
   for(const s of fishSpots)if(near(s,700))pill(s.x,s.y,20,'🎣','#fff','rgba(0,0,0,0)',16);
-  if(R3.arrow.visible&&R3.tp){const d=Math.round(dist(me,R3.tp)/T*10);pill(me.x,me.y,(me.alt||0)*(ALT[me.type]||0)+(player.car?66:56),d>=1000?(d/1000).toFixed(1)+' km':d+' m',R3.tp.col,null,12);}
+  if(R3.arrow.visible&&R3.tp){const d=Math.round(dist(me,R3.tp)/T*10);pill(me.x,me.y,(me.alt||0)*(ALT[me.type]||0)+(player.car?50:41),d>=1000?(d/1000).toFixed(1)+' km':d+' m',R3.tp.col,null,10);}
 };
 })();
