@@ -168,7 +168,7 @@ const SOLID=[0,0,0,1,1,0,1,0,0,1,0,0,0,1,0,0,0,0,0];
 const ARMY={x0:98,x1:117,y0:8,y1:15};
 const DRIVE_OK=t=>t===ROAD||t===BRIDGE||t===TUNNEL||t===RAIL||t===DROAD;
 const RL_X=MW-3,RL_Y=MH-5; // last tile of the road grid
-const P_HOSP=9001,P_CRB=9002,P_TERM=9003,P_TOWER=9004,P_CLUB=9005,P_SCHOOL=9006,P_BARRACK=9007,P_HANGAR=9008,P_FIRE=9009,P_STAD=9010,P_CIRCUIT=9011,P_MAZAR=9012,P_CAMPUS=9013;
+const P_HOSP=9001,P_CRB=9002,P_TERM=9003,P_TOWER=9004,P_CLUB=9005,P_SCHOOL=9006,P_BARRACK=9007,P_HANGAR=9008,P_FIRE=9009,P_STAD=9010,P_CIRCUIT=9011,P_MAZAR=9012,P_CAMPUS=9013,P_POLICE=9014;
 const STALLC=['#e74c3c','#f1c40f','#2980b9','#27ae60','#e67e22','#8e44ad','#e84393'];
 function segDist(px,py,a,b){const dx=b[0]-a[0],dy=b[1]-a[1];const t=clamp(((px-a[0])*dx+(py-a[1])*dy)/(dx*dx+dy*dy),0,1);return Math.hypot(px-a[0]-dx*t,py-a[1]-dy*t);}
 function lineDist(x,y,L){let b=1e9;for(let k=0;k<L.length-1;k++)b=Math.min(b,segDist(x,y,L[k],L[k+1]));return b;}
@@ -177,9 +177,9 @@ function inPoly(x,y,P){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){co
 // mainland outline (tile coords); everything outside is the Bay of Bengal
 const LAND=[[17,-1],[16,6],[17,10],[19,14],[20,20],[21,26],[23,30],[24,36],[25,42],[27,48],[29,54],[32,58],[40,60],[52,60],[60,63],[70,63],[80,62],[95,63],[121,62],[121,-1]];
 // Karnaphuli river: main channel and the eastern branch that wraps around Sitakunda Park
-const RIVER=[[69,-2],[70,10],[69,20],[67,30],[64,37],[60,43],[57,50],[55,57],[54,66]];
+const RIVER=[[69.5,-2],[70.5,10],[69.5,20],[67.6,30],[64.8,37],[60.8,43],[57.8,50],[55.8,57],[54.8,66]]; // centre moved a little east as the river got wider, so the city bank stays put
 const RIVER_E=[[63,38],[68,45],[72,52],[75,58],[77,66]];
-const riverHalf=y=>3.1+clamp((y-30)/36,0,1)*0.6;
+const riverHalf=y=>4.3+clamp((y-30)/36,0,1)*0.7,RIVER_EH=3.1; // half widths in tiles: the main river is ~30-34 m wide now (was ~22 m), the branch ~21 m
 // spline paths: the river centre lines and the coast are smoothed so the banks curve instead of zig-zagging
 function splinePts(P,n){const o=[];for(let k=0;k<P.length-1;k++){const a=P[Math.max(0,k-1)],b=P[k],c=P[k+1],d=P[Math.min(P.length-1,k+2)];
   for(let s=0;s<n;s++){const t=s/n,t2=t*t,t3=t2*t;o.push([0.5*(2*b[0]+(-a[0]+c[0])*t+(2*a[0]-5*b[0]+4*c[0]-d[0])*t2+(-a[0]+3*b[0]-3*c[0]+d[0])*t3),
@@ -188,8 +188,20 @@ const RIVER_S=splinePts(RIVER,8),RIVER_ES=splinePts(RIVER_E,8);
 const LAND_S=splinePts(LAND.slice(0,LAND.length-2),6).concat(LAND.slice(LAND.length-2)); // the two map-border corners stay sharp
 const riverX=y=>lineX(y,RIVER);
 const riverEX=y=>lineX(y,RIVER_E);
-function inRiver(x,y){return lineDist(x,y,RIVER_S)<riverHalf(y)||lineDist(x,y,RIVER_ES)<2.4;}
+function inRiver(x,y){return lineDist(x,y,RIVER_S)<riverHalf(y)||lineDist(x,y,RIVER_ES)<RIVER_EH;}
 const eastBank=(x,y)=>x>riverX(y);
+// ---- raised bridges: each bridge deck climbs from the banks to DECK_H in the middle, so speedboats can pass underneath ----
+const DECK_H=50,BOAT_CLEAR=36;            // deck 3.6 m above the water; a boat needs about 2.6 m
+let BRIDGES=[],BRID=null,bake3D=false;
+function buildBridges(){BRID=new Int16Array(MW*MH).fill(-1);BRIDGES=[];
+  for(let i=0;i<MW*MH;i++){if(map[i]!==BRIDGE||BRID[i]>=0)continue;const id=BRIDGES.length,b={x0:1e9,x1:-1,y0:1e9,y1:-1};const st=[i];BRID[i]=id;
+    while(st.length){const k=st.pop(),x=k%MW,y=k/MW|0;b.x0=Math.min(b.x0,x);b.x1=Math.max(b.x1,x);b.y0=Math.min(b.y0,y);b.y1=Math.max(b.y1,y);
+      for(const [dx,dy] of[[1,0],[-1,0],[0,1],[0,-1]]){const q=(y+dy)*MW+x+dx;if(x+dx<0||x+dx>=MW||y+dy<0||y+dy>=MH||map[q]!==BRIDGE||BRID[q]>=0)continue;BRID[q]=id;st.push(q);}}
+    b.X0=b.x0*T;b.X1=(b.x1+1)*T;b.R=Math.min(5*T,(b.X1-b.X0)*0.42);BRIDGES.push(b);}}
+function deckAt(b,px){const u=clamp(Math.min(px-b.X0,b.X1-px)/b.R,0,1);return DECK_H*u*u*(3-2*u);}
+function deckY(px,py){if(!BRID)return 0;const tx=Math.floor(px/T),ty=Math.floor(py/T);if(tx<0||ty<0||tx>=MW||ty>=MH)return 0;const id=BRID[ty*MW+tx];return id<0?0:deckAt(BRIDGES[id],px);}
+function deckPitch(px,py,a){const d=deckY(px+4,py)-deckY(px-4,py);return d?Math.atan(d/8*Math.cos(a)):0;}
+function bridgeLowTile(tx,ty){const id=BRID?BRID[ty*MW+tx]:-1;if(id<0)return false;const b=BRIDGES[id];return Math.min(deckAt(b,tx*T),deckAt(b,(tx+1)*T))<BOAT_CLEAR;}
 const southBank=eastBank; // older code name
 const peninsula=(x,y)=>y>38&&x>riverX(y)&&x<riverEX(y);
 // port piers sticking out into the bay
@@ -218,18 +230,19 @@ const NROOF=12; // random roofs use only the first 12
 ROOF.push('#f2f1ec','#a9432c','#cfd6dc','#3b4a5a','#7fa7c9','#6a8fb3','#e9d8a6','#9aa4ad','#b06b3e');
 // 21 burnt building, 22 army barracks, 23 hangar, 24 fire station, 25 stadium stands, 26 white (mazar, circuit house)
 ROOF.push('#3b3431','#6b7a4b','#7d8a8f','#c62828','#9aa0a6','#f4f1e6');
+ROOF.push('#a4473a'); // 27: police station brick red
 const CONTC=['#b03a2e','#2471a3','#ca6f1e','#1e8449','#7d3c98','#a04000','#117a65'];
 function isRoadLine(v,max){const m=v%10;return (m===6||m===7)&&v>=6&&v<=max;}
 // city blocks (block coords = which 10x10 cell) for the named places
 const BLOCK_TYPES={
   '1,0':'port','1,1':'port','2,0':'stadium','3,0':'lake','4,0':'hospital','5,0':'park',
-  '3,2':'circuit','4,2':'park','3,3':'towers','3,4':'firestation','4,4':'market',
+  '3,2':'circuit','4,2':'park','3,3':'towers','4,3':'police','3,4':'firestation','4,4':'market',
   '7,0':'hill','7,2':'lake','7,3':'mazar','8,3':'campus',
 };
 function blockType(bx,by,cx,cy){
   if(peninsula(cx,cy))return'forest';                               // Sitakunda Park
   const named=BLOCK_TYPES[bx+','+by];if(named)return named;
-  if(eastBank(cx,cy)){if(cx>84&&cy<40&&(cx>104||hash(bx,by,8)<0.35))return'hill';if(cy>56)return'village';return hash(bx,by,1)<0.1?'park':'bld';}
+  if(eastBank(cx,cy)){if(cx>84&&cy<40&&(cx>104||hash(bx,by,8)<0.35))return bx>=10?'hill':'hillpara'; /* hillpara: houses among the trees on the hills, with a street through */if(cy>56)return'village';return hash(bx,by,1)<0.1?'park':'bld';}
   return hash(bx,by,1)<0.05?'park':'bld';
 }
 // main roads are 4 lanes wide: the old footpaths become the outer lanes and new footpaths are cut from the blocks
@@ -258,7 +271,7 @@ function widenMainRoads(){
 let LAND_COAST=null;
 function waterF(x,y){if(PIERS.some(([a,b,c,d])=>x>=a&&x<=b+1&&y>=c&&y<=d+1))return -1;
   if(!LAND_COAST)LAND_COAST=LAND_S.slice(0,LAND_S.length-1);
-  const f=Math.max(riverHalf(y)-lineDist(x,y,RIVER_S),2.4-lineDist(x,y,RIVER_ES));const d=lineDist(x,y,LAND_COAST);
+  const f=Math.max(riverHalf(y)-lineDist(x,y,RIVER_S),RIVER_EH-lineDist(x,y,RIVER_ES));const d=lineDist(x,y,LAND_COAST);
   return Math.max(f,inPoly(x,y,LAND_S)?-d:d);}
 const SOFT=t=>t===GRASS||t===SAND||t===PARK||t===FIELD||t===TREE;
 const shoreWater=(x,y)=>{const t=tileAt(x,y);return(t===WATER||t===TUNNEL)&&waterF(x+.5,y+.5)>0;};
@@ -304,6 +317,9 @@ function drawShore(i,px,py){const s=SHORE.get(i);if(!s)return;
 const roadEndsAtWater=(x,y,dx,dy)=>{const t=tileAt(x,y);if(!((t===ROAD||t===DROAD)&&tileAt(x+dx,y+dy)===WATER&&tileAt(x+2*dx,y+2*dy)===WATER))return false;
   if(t===DROAD)return true;return dx?(isRoadLine(y,RL_Y)||wideRow(y)):(isRoadLine(x,RL_X)||wideCol(x));}; // only across the way the road runs, not along its side
 const BLK_CACHE=new Map();
+// inner 2-lane roads: most neighbourhood blocks get a two-lane street through the middle (east-west 'h' or north-south 'v'), joined to the main roads at both ends
+const INNER=new Uint8Array(MW*MH); // 1 = east-west inner street, 2 = north-south
+function innerDir(bx,by,bt){if(by===1||(bt!=='bld'&&bt!=='village'&&bt!=='hillpara'))return null;return hash(bx,by,41)<0.5?'h':'v';}
 function blockLayout(bx,by){const key=by*100+bx;let L=BLK_CACHE.get(key);if(L)return L;L=new Array(36).fill(-2);
   const r=hash(bx,by,6);if(r<0.12)for(let k=0;k<6;k++)L[k*6+2]=-1;else if(r<0.22)for(let k=0;k<6;k++)L[2*6+k]=-1; // galli
   let p=0;const free=(c,r_)=>c<6&&r_<6&&L[r_*6+c]===-2;
@@ -338,7 +354,10 @@ function genMap(){
     else if(isRoadLine(x,RL_X)||isRoadLine(y,RL_Y)) t=ROAD;
     else{
       const lx=(x-8)%10, ly=(y-8)%10, bx=(x-8)/10|0, by=(y-8)/10|0;
-      if(lx===0||lx===7||ly===0||ly===7) t=SIDE;
+      const ring=lx===0||lx===7||ly===0||ly===7;let idir=null;
+      if(ring&&by!==1&&(((lx===0||lx===7)&&(ly===3||ly===4))||((ly===0||ly===7)&&(lx===3||lx===4))))idir=innerDir(bx,by,blockType(bx,by,cx,cy));
+      if(ring&&idir&&((idir==='h'&&(lx===0||lx===7))||(idir==='v'&&(ly===0||ly===7)))){t=ROAD;INNER[i]=idir==='h'?1:2;}   // the inner street crosses the footpath
+      else if(ring) t=SIDE;
       else if(by===1&&(ly===3||ly===4)) t=GRASS;                      // railway embankment
       else{
         const bt=blockType(bx,by,cx,cy);
@@ -365,12 +384,27 @@ function genMap(){
           if(ly%2===1&&lx!==3&&lx!==4){t=CONT;colr[i]=hash(bx*10+(lx<=2?0:1),by*10+ly,4)*CONTC.length|0;}
           else t=PORT;
         }
+        else if(bt==='police'){if(ly<=3&&lx>=2&&lx<=5){t=BLD;part[i]=P_POLICE;colr[i]=27;}else if(ly<=3)t=TREE;else t=PORT;} // Kotwali Thana: station building, a paved yard for the police cars
         else if(bt==='firestation'){if(ly<=3){t=BLD;part[i]=P_FIRE;colr[i]=24;}else t=PORT;}
         else if(bt==='village'){
-          const h=hash(x,y,30);
-          if(h<0.38){t=BLD;part[i]=10000+i;colr[i]=19+(hash(x,y,32)<0.5?0:1);}
-          else if(h<0.52)t=TREE;
-          else t=FIELD;
+          // a village para: a 2-lane street through the middle, a row of tin-roof houses on each side, more houses, trees and fields behind
+          const h=hash(x,y,30),d=innerDir(bx,by,bt),r=d==='h'?ly:lx,house=()=>{t=BLD;part[i]=10000+i;colr[i]=19+(hash(x,y,32)<0.5?0:1);};
+          if(d&&(r===3||r===4)){t=ROAD;INNER[i]=d==='h'?1:2;}
+          else if(r===2||r===5){if(h<0.88)house();else t=TREE;}
+          else if(h<0.5)house();else if(h<0.7)t=TREE;else t=FIELD;
+        }
+        else if(bt==='hillpara'){
+          const d=innerDir(bx,by,bt),r=d==='h'?ly:lx;
+          if(d&&(r===3||r===4)){t=ROAD;INNER[i]=d==='h'?1:2;}
+          else if(hash(x,y,43)<(r===2||r===5?0.78:0.5)){t=BLD;const id=(by*20+bx)*36+(ly-1)*6+(lx-1)+1;part[i]=id;colr[i]=hash(id,9,7)*NROOF|0;}
+          else t=TREE;
+        }
+        else if(innerDir(bx,by,bt)){
+          // neighbourhood block with an inner street: houses packed tight along both sides, one small house per tile
+          const d=innerDir(bx,by,bt),r=d==='h'?ly:lx;
+          if(r===3||r===4){t=ROAD;INNER[i]=d==='h'?1:2;}
+          else if(hash(x,y,42)<0.05)t=TREE;
+          else{t=BLD;const id=(by*20+bx)*36+(ly-1)*6+(lx-1)+1;part[i]=id;colr[i]=hash(id,9,7)*NROOF|0;}
         }
         else{
           // a normal block is packed with many small buildings (1x1, 2x1, 1x2, 2x2 tiles), like a busy Chattogram neighbourhood; some have a galli through the middle
@@ -448,7 +482,7 @@ const LANDMARKS=[
   {n:'Hathazari',...lmAt(10,4)},
   {n:'Army Base (Cantonment)',x:(ARMY.x0+8.5)*T,y:9.5*T},
 ];
-const POLICE_STN={n:'Kotwali Thana',...lmAt(3,4)};
+const POLICE_STN={n:'Kotwali Thana',x:52*T,y:44.5*T};
 const HOSPITAL=LANDMARKS.find(l=>l.n==='Chittagong Medical College');
 const AGRABAD=LANDMARKS.find(l=>l.n==='Agrabad');
 const ITEMS=['a basket of shutki (dried fish)','a pot of mezban beef','a box of mangoes','garment samples','a wedding cake','medicine for a patient','a crate of hill tea','a bundle of saris'];
@@ -484,7 +518,7 @@ const SPECIALS=[
   {type:'boat',x:21*T,y:44*T,a:Math.PI/2},                                                   // Bay of Bengal, off Patenga
   {type:'bike',x:36.4*T,y:38.4*T,a:-Math.PI/2},{type:'rickshaw',x:39.5*T,y:37.6*T,a:0},        // Agrabad
   {type:'ambulance',x:47.5*T,y:12*T,a:Math.PI/2},                                            // CMCH
-  {type:'police',x:37.5*T,y:50.5*T,a:Math.PI/2},                                             // Kotwali Thana (police missions)
+  {type:'police',x:50.9*T,y:42.45*T,a:0},{type:'police',x:53.1*T,y:42.45*T,a:0},{type:'police',x:51.9*T,y:43.5*T,a:Math.PI}, // Kotwali Thana yard (police missions)
   // Vehicle Showroom near GEC Circle: buy your own
   {type:'cng',x:49.5*T,y:35.5*T,a:0,price:1500},{type:'bike',x:51.5*T,y:35.5*T,a:0,price:1000},{type:'car',x:53.5*T,y:35.5*T,a:0,price:3000},
   {type:'bus',x:30.5*T,y:26.6*T,a:0},                                                        // Chittagong Station (bus route)
@@ -584,7 +618,7 @@ function tilePush(cx,cy,r,boat,wade){
   let ox=cx,oy=cy;
   const x0=Math.floor((cx-r)/T),x1=Math.floor((cx+r)/T),y0=Math.floor((cy-r)/T),y1=Math.floor((cy+r)/T);
   for(let ty=y0;ty<=y1;ty++)for(let tx=x0;tx<=x1;tx++){
-    const tt=tileAt(tx,ty);if(boat?(!BOAT_SOLID(tt)||(weather.flood>0.5&&inFlood(tx,ty)&&!SOLID[tt])):(!SOLID[tt]||(wade&&tt===WATER&&tx>=1&&ty>=1&&tx<MW-1&&ty<MH-1)))continue; // boats can use flooded streets; cars and swimmers may go into the water
+    const tt=tileAt(tx,ty);if(boat?((!BOAT_SOLID(tt)&&!(tt===BRIDGE&&bridgeLowTile(tx,ty)))||(weather.flood>0.5&&inFlood(tx,ty)&&!SOLID[tt])):(!SOLID[tt]||(wade&&tt===WATER&&tx>=1&&ty>=1&&tx<MW-1&&ty<MH-1)))continue; // boats can use flooded streets; cars and swimmers may go into the water
     const L=tx*T,Tp=ty*T;const nx=clamp(cx,L,L+T),ny=clamp(cy,Tp,Tp+T);
     let dx=cx-nx,dy=cy-ny;const d2=dx*dx+dy*dy;
     if(d2>=r*r)continue;
@@ -713,8 +747,10 @@ function updatePlayerCar(v){
   if(v.speed<-max*0.45)v.speed=-max*0.45;
   const ta=window.TAXIS;const steer=ta&&ta.on?(Math.abs(ta.x)<0.12?0:clamp((ta.x-Math.sign(ta.x)*0.12)/0.7,-1,1)):(rt?1:0)-(lf?1:0);
   if(v.type==='tank')v.a+=steer*0.03; // tanks turn on the spot
-  else{const sf=v.type==='bike'?0.064:v.type==='rickshaw'?0.055:0.046;
-    v.a+=steer*(hb?sf*1.5:sf)*clamp(v.speed/2.5,-1,1);}
+  else{const sf=v.type==='bike'?0.064:v.type==='rickshaw'?0.055:v.w>90?0.036:0.046;
+    const da=steer*(hb?sf*1.5:sf)*clamp(v.speed/2.5,-1,1);
+    if(da&&v.w>50){const ra=v.w*0.3,rx=v.x-Math.cos(v.a)*ra,ry=v.y-Math.sin(v.a)*ra;v.a+=da;v.x=rx+Math.cos(v.a)*ra;v.y=ry+Math.sin(v.a)*ra;} // pivot on the rear axle
+    else v.a+=da;}
   if((hb&&Math.abs(v.speed)>2.5)||(steer&&Math.abs(v.speed)>5.8)){
     const c=Math.cos(v.a),s=Math.sin(v.a);
     v._skidF=frame;
@@ -2006,7 +2042,7 @@ function updatePolice(v){
 // ================= Traffic signals =================
 // every signal in the city runs on one shared timer: east-west green, yellow, all red, then north-south
 const SIG_G=600,SIG_Y=120,SIG_R=60,SIG_C=2*(SIG_G+SIG_Y+SIG_R);
-let SIGNALS=new Set(),sigInside=null;
+let SIGNALS=new Set(),COPS=new Set(),sigInside=null; // COPS: crossings with no lights where a traffic police officer on a stand waves the traffic through
 function sigState(axis){let t=frame%SIG_C;if(axis==='v')t=(t+SIG_C-(SIG_G+SIG_Y+SIG_R))%SIG_C;return t<SIG_G?'g':t<SIG_G+SIG_Y?'y':'r';}
 // half the width of the road you cross when you drive along `axis` into crossing (i,j)
 const crossHalf=(axis,i,j)=>axis==='h'?(WIDE_V.includes(6+10*i)?2*T:T):(WIDE_H.includes(6+10*j)?2*T:T);
@@ -2015,13 +2051,17 @@ function initSignals(){SIGNALS=new Set();
     if(neighbors(i,j).length<3||southBank(p.x/T,p.y/T))continue;
     if(tileAt(X,Y)!==ROAD||tileAt(X+1,Y+1)!==ROAD||tileAt(X,Y+1)!==ROAD)continue;
     const main=WIDE_V.includes(X)||WIDE_H.includes(Y);if(!main&&hash(i,j,401)>0.45)continue;
-    SIGNALS.add(i+','+j);}}
+    SIGNALS.add(i+','+j);}
+  COPS=new Set();
+  for(const [i,j] of NODES){const key=i+','+j,X=6+10*i,Y=6+10*j;if(SIGNALS.has(key)||neighbors(i,j).length<3)continue;
+    if(tileAt(X,Y)!==ROAD||tileAt(X+1,Y+1)!==ROAD||tileAt(X,Y+1)!==ROAD||tileAt(X+1,Y)!==ROAD)continue;if(hash(i,j,402)<0.35)COPS.add(key);}}
+const ctrlAt=key=>SIGNALS.has(key)||COPS.has(key);
 const EXEMPT_RED=new Set(['police','ambulance','firetruck','tank','boat','plane','jet','heli']);
 // you drove into a signalled crossing on red: a fine from the traffic camera, or a star if police see it
 function checkRedLight(){
   const v=player.car;if(!v||v.alt>0||EXEMPT_RED.has(v.type)){sigInside=null;return;}
   const i=Math.round((v.x/T-7)/10),j=Math.round((v.y/T-7)/10),key=i+','+j;
-  if(!SIGNALS.has(key)){sigInside=null;return;}
+  if(!ctrlAt(key)){sigInside=null;return;}
   const p=nodePos(i,j),inX=Math.abs(v.x-p.x)<crossHalf('h',i,j),inY=Math.abs(v.y-p.y)<crossHalf('v',i,j);
   if(!(inX&&inY)){sigInside=null;return;}
   if(sigInside===key)return;sigInside=key;
@@ -2031,6 +2071,7 @@ function checkRedLight(){
   const cop=vehicles.find(o=>o.ai==='police'&&!o.wreck&&Math.hypot(o.x-v.x,o.y-v.y)<700);
   sfxWhistle(player.x,player.y);
   if(cop){addWanted(1,'🚦 Ran a red light');shout('police',cop.x,cop.y,true);}
+  else if(COPS.has(key)){addMoney(-50);toast('👮 Traffic police signalled STOP — ৳50 fine','#ff8f8f');}
   else{addMoney(-50);toast('📸 Red light camera — ৳50 fine','#ff8f8f');}
 }
 function drawSignals2D(inView){
@@ -2038,9 +2079,28 @@ function drawSignals2D(inView){
     const hx=crossHalf('h',i,j)+8,hz=crossHalf('v',i,j)+8,H_=sigState('h'),V_=sigState('v'),C={g:'#2ecc71',y:'#f1c40f',r:'#e74c3c'};
     for(const [dx,dz,st] of[[-1,-1,H_],[1,1,H_],[1,-1,V_],[-1,1,V_]]){const x=p.x+dx*hx,y=p.y+dz*hz;
       ctx.fillStyle='#222';ctx.fillRect(x-6,y-6,12,12);ctx.fillStyle=C[st];circle(x,y,4.5);}}
+  // traffic police on a round stand under an umbrella; arms point along the road that may go
+  for(const key of COPS){const [i,j]=key.split(',').map(Number),p=nodePos(i,j);if(!inView(p))continue;
+    ctx.fillStyle='#e9e4d8';circle(p.x,p.y,11);ctx.strokeStyle='#c0392b';ctx.lineWidth=2;ctx.beginPath();ctx.arc(p.x,p.y,11,0,7);ctx.stroke();
+    const go=sigState('h')==='g'?0:Math.PI/2;ctx.strokeStyle='#f4f4f4';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(p.x-Math.cos(go)*9,p.y-Math.sin(go)*9);ctx.lineTo(p.x+Math.cos(go)*9,p.y+Math.sin(go)*9);ctx.stroke();
+    ctx.fillStyle='#1a2a4a';circle(p.x,p.y,4.5);ctx.fillStyle='#f4f4f4';circle(p.x,p.y,2.6);}
 }
+// curved turns: a vehicle leaves its lane some way before the junction and follows a curve into the next lane (long buses swing wide)
+const turnD=v=>clamp(v.w*0.55+12,30,96);
+function bez(t,a,b,c){const u=1-t;return{x:u*u*a.x+2*u*t*b.x+t*t*c.x,y:u*u*a.y+2*u*t*b.y+t*t*c.y,tx:2*u*(b.x-a.x)+2*t*(c.x-b.x),ty:2*u*(b.y-a.y)+2*t*(c.y-b.y)};}
+function startTurn(v,tg){const nb=neighbors(v.ti,v.tj).filter(([a,b])=>!(a===v.fi&&b===v.fj));const n=nb.length?pick(nb):[v.fi,v.fj];const d=turnD(v);
+  if(!nb.length){v.pendingN=n;return;} // dead end: turn round at the junction the old way
+  const nx={fi:v.ti,fj:v.tj,ti:n[0],tj:n[1],t:d,lane:v.lane};const p2=trafficTarget(nx);nx.t=0;const B0=trafficTarget(nx);
+  const A=trafficTarget(Object.assign({},v,{t:tg.L}));const p0={x:tg.x,y:tg.y};
+  // where the two lane lines cross = the corner of the curve
+  const cr=tg.dx*B0.dy-tg.dy*B0.dx;let p1;
+  if(Math.abs(cr)<0.2)p1={x:(A.x+B0.x)/2,y:(A.y+B0.y)/2};
+  else{const k=((B0.x-A.x)*B0.dy-(B0.y-A.y)*B0.dx)/cr;p1={x:A.x+tg.dx*k,y:A.y+tg.dy*k};}
+  let len=0,q=p0;for(let i=1;i<=8;i++){const b=bez(i/8,p0,p1,p2);len+=Math.hypot(b.x-q.x,b.y-q.y);q=b;}
+  v.turn={p0,p1,p2,len:Math.max(1,len),s:0,n,d};}
 function updateTraffic(v){
-  const tg=trafficTarget(v);let blocked=false;const look=v.w/2+26;
+  let tg=trafficTarget(v);let blocked=false;const look=v.w/2+26;
+  if(v.turn){const b=bez(Math.min(1,v.turn.s),v.turn.p0,v.turn.p1,v.turn.p2),l=Math.hypot(b.tx,b.ty)||1;tg={x:b.x,y:b.y,a:Math.atan2(b.ty,b.tx),dx:b.tx/l,dy:b.ty/l,L:tg.L};}
   const check=(o,ow)=>{const rx=o.x-v.x,ry=o.y-v.y;const f=rx*tg.dx+ry*tg.dy;if(f<=0||f>look+ow)return;if(Math.abs(rx*tg.dy-ry*tg.dx)<22){blocked=true;v.blocker=o;}};
   for(const o of vehicles){if(o===v||o.alt>0||o.type==='boat')continue;if(Math.abs(o.x-v.x)>130||Math.abs(o.y-v.y)>130)continue;check(o,o.w/2);}
   if(!player.car)check(player,8);
@@ -2049,7 +2109,7 @@ function updateTraffic(v){
     if(tileAtP(ax,ay)===RAIL&&Math.abs(train.pos-ax)<TRAIN_LEN/2+320&&(train.speed>0.2||train.stopT<90))blocked=true;}
   // red light ahead? stop at the line (emergency vehicles go through)
   let sigTogo=null;
-  if(SIGNALS.has(v.ti+','+v.tj)&&!EXEMPT_RED.has(v.type)){const axis=v.fj===v.tj?'h':v.fi===v.ti?'v':null;
+  if(ctrlAt(v.ti+','+v.tj)&&!EXEMPT_RED.has(v.type)){const axis=v.fj===v.tj?'h':v.fi===v.ti?'v':null;
     if(axis){const st=sigState(axis),togo=tg.L-crossHalf(axis,v.ti,v.tj)-8-v.w/2-v.t;
       if(st!=='g'&&togo>-3&&togo<150&&!(st==='y'&&togo<30))sigTogo=togo;}}
   v.queued=sigTogo!==null||(blocked&&!!v.blocker&&!!v.blocker.queued);
@@ -2058,9 +2118,13 @@ function updateTraffic(v){
   if(blocked&&v.block===60&&Math.hypot(v.x-player.x,v.y-player.y)<300&&R()<.5)ambientHorn();
   v.speed+=clamp((blocked?0:v.cruise*trafficFactor(v))-v.speed,-0.35,0.06);
   if(sigTogo!==null)v.speed=Math.min(v.speed,Math.max(0,sigTogo*0.045));
-  v.t+=v.speed;
-  if(v.t>=tg.L){v.t-=tg.L;const nb=neighbors(v.ti,v.tj).filter(([a,b])=>!(a===v.fi&&b===v.fj));const n=nb.length?pick(nb):[v.fi,v.fj];v.fi=v.ti;v.fj=v.tj;v.ti=n[0];v.tj=n[1];}
-  const ng=trafficTarget(v);v.x+=(ng.x-v.x)*0.25;v.y+=(ng.y-v.y)*0.25;v.a+=wrapA(ng.a-v.a)*0.2;
+  if(v.turn){v.turn.s+=v.speed/v.turn.len;
+    if(v.turn.s>=1){const T_=v.turn;v.fi=v.ti;v.fj=v.tj;v.ti=T_.n[0];v.tj=T_.n[1];v.t=T_.d+(T_.s-1)*T_.len;v.turn=null;}}
+  else{v.t+=v.speed;const L=trafficTarget(v).L,d=turnD(v);
+    if(v.t>=L-d&&v.t<L&&L>2*d+10&&!v.pendingN)startTurn(v,trafficTarget(v));
+    else if(v.t>=L){v.t-=L;const nb=neighbors(v.ti,v.tj).filter(([a,b])=>!(a===v.fi&&b===v.fj));const n=v.pendingN||(nb.length?pick(nb):[v.fi,v.fj]);v.pendingN=null;v.fi=v.ti;v.fj=v.tj;v.ti=n[0];v.tj=n[1];}}
+  let ng;if(v.turn){const b=bez(Math.min(1,v.turn.s),v.turn.p0,v.turn.p1,v.turn.p2);ng={x:b.x,y:b.y,a:Math.atan2(b.ty,b.tx)};}else ng=trafficTarget(v);
+  v.x+=(ng.x-v.x)*0.35;v.y+=(ng.y-v.y)*0.35;v.a+=wrapA(ng.a-v.a)*0.3;
 }
 function vehicleCollisions(){
   for(let i=0;i<vehicles.length;i++){const a=vehicles[i];
@@ -2258,7 +2322,7 @@ function update(){
 function drawTiles(x0,y0,x1,y1){
   const tm=frame;
   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
-    const t=tileAt(x,y),px=x*T,py=y*T,i=y*MW+x;
+    let t=tileAt(x,y);const px=x*T,py=y*T,i=y*MW+x;if(bake3D&&t===BRIDGE)t=WATER; // in 3D the raised deck is a model; the river runs underneath
     switch(t){
       case ROAD:{
         ctx.fillStyle='#3b3c42';ctx.fillRect(px,py,T,T);
@@ -2275,6 +2339,9 @@ function drawTiles(x0,y0,x1,y1){
             if(wc){ctx.fillStyle='rgba(255,255,255,.7)';const lx=x%10===5?px+T-1.5:px-1.5,ex=x%10===5?px+4:px+T-6;
               ctx.fillRect(lx,py+4,3,20);ctx.fillStyle='rgba(245,245,245,.8)';ctx.fillRect(ex,py,2,T);}
           }
+        } else if(!vr&&!hr&&INNER[y*MW+x]){const d=INNER[y*MW+x],lx=(x-8)%10,ly=(y-8)%10;ctx.fillStyle='rgba(245,245,245,.75)';
+          if(d===1){if(lx===0||lx===7)ctx.fillRect(lx===0?px+3:px+T-6,py+2,3,T-4);else if(ly===3){ctx.fillRect(px+8,py+T-1.2,16,2.4);}}
+          else{if(ly===0||ly===7)ctx.fillRect(px+2,ly===0?py+3:py+T-6,T-4,3);else if(lx===3){ctx.fillRect(px+T-1.2,py+8,2.4,16);}}
         } else if(hr&&!vr){
           if(crossCol(x-1))for(let k=0;k<5;k++)ctx.fillRect(px+2,py+3+k*9,14,5);
           else if(crossCol(x+1))for(let k=0;k<5;k++)ctx.fillRect(px+T-16,py+3+k*9,14,5);
@@ -2516,6 +2583,11 @@ function drawPlaces(inView,x0,y0,x1,y1){
     roofText('CHATTOGRAM CANTONMENT',(60.9+AX)*T,8.9*T,12,'#e8f0d8');roofText('ARMY BASE',(60.9+AX)*T,9.6*T,12,'#e8f0d8');
     roofText('HANGAR',(72.9+AX)*T,9.2*T,15,'#2b2f33');
     ctx.font='bold 12px Segoe UI, sans-serif';ctx.fillStyle='#e8f0d8';ctx.textAlign='center';ctx.fillText('AIRSTRIP — jets take off here',(68+AX)*T,11*T-4);
+  }
+  // ---- Kotwali Thana (police station): block (4,3) ----
+  if(near(52,41,6)){
+    roofText('KOTWALI THANA',52*T,40.2*T,15,'#fff');roofText('POLICE STATION',52*T,40.9*T,11,'#cfe0ff');
+    ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=2;for(const [a,b] of[[50.1,42.1],[52.3,42.1],[51.1,43.15]])ctx.strokeRect(a*T,b*T,1.6*T,0.75*T);
   }
   // ---- Fire Service Station: block (3,4) ----
   if(near(42,51,6)){
@@ -3154,7 +3226,7 @@ addEventListener('keydown',e=>{
     if(e.code==='KeyT')talkStory();
     if(e.code==='KeyU')openModMenu();
     if(e.code==='KeyL'&&R3.ready){use3D=!use3D;store.set('ctgrush_view',use3D?'3d':'2d');toast(use3D?'🧊 3D view':'🗺️ Classic 2D view','#9be7ff');}
-    if(e.code==='KeyV'&&use3D){R3.camMode=(R3.camMode+1)%3;toast(['🎥 Chase camera','🎥 High camera','🎥 Top-down camera'][R3.camMode],'#9be7ff');}
+    if(e.code==='KeyV'&&use3D){R3.camMode=(R3.camMode+1)%4;toast(['🎥 Chase camera','🎥 High camera','🎥 Top-down camera',player.car?'🎥 Driver\'s seat view':'🎥 Driver\'s seat view (get in a vehicle)'][R3.camMode],'#9be7ff');}
     if(e.code==='KeyN'){muted=!muted;toast(muted?'🔇 Sound off':'🔊 Sound on');saveGame(true);}
     if(e.code==='KeyC')useHouse(true);
     if(e.code==='KeyG')tryFish();
@@ -3205,7 +3277,7 @@ document.getElementById('newgame').onclick=()=>{if(confirm('Erase your saved gam
 let hadSave=false;
 
 function initWorld(){
-  genMap();widenMainRoads();softenShores();buildShores();buildWalls();buildRoadGraph();initSignals();placeOnShore();buildMini();
+  genMap();widenMainRoads();softenShores();buildShores();buildBridges();buildWalls();buildRoadGraph();initSignals();placeOnShore();buildMini();
   const s=AGRABAD;player.x=s.x;player.y=s.y;player.a=Math.PI/2;
   vehicles.push(makeVehicle('cng',37.6*T,38.6*T,Math.PI/2));
   ensureSpecials(true);

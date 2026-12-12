@@ -116,10 +116,10 @@ function cloudTexture(){const cv=document.createElement('canvas');cv.width=256;c
 function bakeGround(){
   const s=0.75,W=MW*T*s,H=MH*T*s; // 36 px per tile
   const oldW=cvs.width,oldH=cvs.height,oc={x:cam.x,y:cam.y,z:cam.z},ovw=VW,ovh=VH;
-  cvs.width=W;cvs.height=H;ctx.setTransform(s,0,0,s,0,0);
+  cvs.width=W;cvs.height=H;ctx.setTransform(s,0,0,s,0,0);bake3D=true;
   VW=W;VH=H;cam.x=MW*T/2;cam.y=MH*T/2;cam.z=0.001; // makes every place count as "on screen" while baking
   const all=()=>true;
-  drawTiles(0,0,MW-1,MH-1);
+  drawTiles(0,0,MW-1,MH-1);bake3D=false;
   try{drawPlaces(all,0,0,MW-1,MH-1);}catch(e){}
   for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){if(tileAt(x,y)!==BLD)continue;
     for(const [dx,dy] of[[1,0],[-1,0],[0,1],[0,-1]]){const t=tileAt(x+dx,y+dy);if(t===BLD||t===WATER)continue;
@@ -138,7 +138,7 @@ const U=14,FLOOR=42; // one storey = 3 m
 function buildingHeight(pid,c,tiles){
   if(pid===P_HOSP)return FLOOR*5;if(pid===P_TERM)return FLOOR*2;if(pid===P_TOWER)return FLOOR*7;if(pid===P_STAD)return 8*U;
   if(pid===P_CIRCUIT)return FLOOR*2;if(pid===P_MAZAR)return FLOOR*2;if(pid===P_CAMPUS)return FLOOR*3;if(pid===P_BARRACK)return FLOOR*1.5;
-  if(pid===P_HANGAR)return FLOOR*3.2;if(pid===P_FIRE)return FLOOR*2;if(pid>=10000)return FLOOR*1.1;
+  if(pid===P_HANGAR)return FLOOR*3.2;if(pid===P_FIRE)return FLOOR*2;if(pid===P_POLICE)return FLOOR*3;if(pid>=10000)return FLOOR*1.1;
   if(c===16||c===17)return FLOOR*(10+Math.floor(hash(pid,3,90)*8));
   return FLOOR*(2+Math.floor(hash(pid,4,91)*6));
 }
@@ -213,9 +213,6 @@ function buildCity(scene){
   for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){const t=map[y*MW+x],px=x*T,pz=y*T;
     if(t===CONT)extra.push({x0:px+2,x1:px+T-2,z0:pz+6,z1:pz+T-6,y0:0,y1:2.6*U,c:CONTC[colr[y*MW+x]]});
     else if(t===STALL)extra.push({x0:px+3,x1:px+T-3,z0:pz+3,z1:pz+T-3,y0:0,y1:2.4*U,c:STALLC[colr[y*MW+x]],roof:STALLC[colr[y*MW+x]]});
-    else if(t===BRIDGE){const v=isRoadLine(x,RL_X)&&!isRoadLine(y,RL_Y)&&!wideRow(y),isB=(a,b)=>map[b*MW+a]===BRIDGE; // railings on the outer edges only
-      if(v){if(!isB(x-1,y))extra.push({x0:px,x1:px+5,z0:pz,z1:pz+T,y0:0,y1:1.1*U,c:'#c9c9c9'});if(!isB(x+1,y))extra.push({x0:px+T-5,x1:px+T,z0:pz,z1:pz+T,y0:0,y1:1.1*U,c:'#c9c9c9'});}
-      else{if(!isB(x,y-1))extra.push({x0:px,x1:px+T,z0:pz,z1:pz+5,y0:0,y1:1.1*U,c:'#c9c9c9'});if(!isB(x,y+1))extra.push({x0:px,x1:px+T,z0:pz+T-5,z1:pz+T,y0:0,y1:1.1*U,c:'#c9c9c9'});}}
   }
   const kiosk=(p,c1,c2)=>{extra.push(B(52,3*U,36,p.x,0,p.y,c1));extra.push(B(60,5,44,p.x,3*U,p.y,c2));};
   for(const f of FUEL)kiosk(f,'#eeeeee','#c62828');for(const m of MECH)kiosk(m,'#37474f','#ffd23f');kiosk(MODSHOP,'#6a1b9a','#ffd23f');
@@ -379,7 +376,7 @@ function vehicleGeometry(v,rider){
     return mergeGeos([cab,glass,boxesFlat(b)]);}
   return boxesGeometry(vehicleBoxes(v,rider),false);
 }
-R3.lib={B,boxesGeometry,get buildingHeight(){return buildingHeight;},bLots,FLOOR};
+R3.lib={B,boxesGeometry,get buildingHeight(){return buildingHeight;},bLots,FLOOR,paintGeo,mergeGeos};
 const VSC={car:[1.55,1.12,1.25],police:[1.55,1.12,1.25],ambulance:[1.66,1.5,1.35],cng:[1.16,1.06,1],bus:[2,1.72,1.46],truck:[1.7,1.65,1.42],firetruck:[1.8,1.85,1.46],
   boat:[2.2,1.6,2],plane:[2.5,2.5,2.6],jet:[3,2.8,2],heli:[2.6,2.4,2],tank:[1.96,1.6,1.6]};
 R3.VSC=VSC;
@@ -536,7 +533,7 @@ R3.init=function(){
   {const wp=[],wu=[],wn=[],wi=[];let n=0;const WY=0.6;
     for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){const i=y*MW+x,t=map[i],x0=x*T,z0=y*T,sh=SHORE.get(i);
       if(sh){for(const p of sh.polys){const b=n;for(const [u,v] of p){wp.push(x0+u,WY,z0+v);wn.push(0,1,0);wu.push((x0+u)/240,(z0+v)/240);n++;}for(let k=1;k<p.length-1;k++)wi.push(b,b+k+1,b+k);}continue;} // curved bank
-      if(t!==WATER&&t!==TUNNEL)continue;const x1=x0+T,z1=z0+T;
+      if(t!==WATER&&t!==TUNNEL&&t!==BRIDGE)continue;const x1=x0+T,z1=z0+T;
       for(const [px,pz] of[[x0,z0],[x1,z0],[x1,z1],[x0,z1]]){wp.push(px,WY,pz);wn.push(0,1,0);wu.push(px/240,pz/240);}wi.push(n,n+2,n+1,n,n+3,n+2);n+=4;}
     const wg=new THREE.BufferGeometry();wg.setAttribute('position',new THREE.Float32BufferAttribute(wp,3));wg.setAttribute('normal',new THREE.Float32BufferAttribute(wn,3));
     wg.setAttribute('uv',new THREE.Float32BufferAttribute(wu,2));wg.setIndex(wi);const wm=new THREE.Mesh(wg,R3.waterMat);wm.receiveShadow=true;scene.add(wm);}
@@ -607,17 +604,81 @@ function adaptQuality(){
 // ---------- per-frame ----------
 const tmpM=new THREE.Matrix4(),tmpQ=new THREE.Quaternion(),tmpP=new V3(),tmpS=new V3(),up=new V3(0,1,0),tmpC=new THREE.Color();
 const ALT={plane:520,jet:540,heli:330};
-function setPose(o,x,y,a,alt,type){o.position.set(x,(alt||0)*(ALT[type]||0),y);o.rotation.set(0,-a,0);}
+function setPose(o,x,y,a,alt,type){o.position.set(x,(alt||0)*(ALT[type]||0)+(type!=='boat'&&!(alt>0)?deckY(x,y):0),y);o.rotation.set(0,-a,0);} // on a bridge: ride on the raised deck
 let camYaw=0,camInit=false,lookT=0;
 R3.camYaw=()=>camYaw;R3.lookBy=d=>{camYaw+=d;lookT=90;};
+// ---- driver's seat view (V key): eye where the driver sits, plus a simple dashboard for each kind of vehicle ----
+// Bangladesh drives on the left, so cars, buses and trucks have the driver on the right (+z)
+function driverEye(v){const L=v.w,W=v.h;switch(v.type){
+  case 'bus':return[L/2-16,34,W/2-9,74];case 'truck':case 'firetruck':return[L/2-12,32,W/2-9,72];case 'ambulance':return[L*0.18,24,W*0.22,72];
+  case 'cng':return[L*0.12,19,0,76];case 'bike':return[-3,21,0,78];case 'rickshaw':return[6,22,0,78];case 'boat':return[-L*0.15,19,0,74];
+  case 'plane':return[L/2-26,21,0,72];case 'jet':return[L/2-34,17,0,74];case 'heli':return[L*0.22,19,4,76];case 'tank':return[-6,36,0,70];
+  default:return[-L*0.06,16,W*0.22,74];}}
+const OPEN_SEAT=new Set(['bike','rickshaw','boat','tank']); // open vehicles keep their own model in view
+function cockpit(v){const L=v.w,W=v.h,[ex,ey,ez]=driverEye(v),b=[],parts=[],D='#262626',G='#3a3a3a',LIN='#d9d3c7',col=v.color||'#c0392b';
+  const geo=(g,c)=>parts.push(paintGeo(g,c));
+  const wheel=(x,y,z,r,tilt)=>{geo(new THREE.TorusGeometry(r,r*0.15,6,20).rotateY(Math.PI/2).rotateZ(tilt).translate(x,y,z),'#151515');
+    geo(new THREE.CylinderGeometry(r*0.28,r*0.28,0.8,8).rotateZ(Math.PI/2).rotateZ(tilt).translate(x,y,z),'#202020');
+    for(const k of[0,1,2]){const q=k*2.1+Math.PI/2;geo(new THREE.BoxGeometry(0.4,r*0.95,0.5).translate(0,r*0.47,0).rotateX(q).rotateY(Math.PI/2).rotateZ(tilt).translate(x,y,z),'#202020');}};
+  const bar=(x,y,w,noMirror)=>{geo(new THREE.CylinderGeometry(0.42,0.42,w,8).rotateX(Math.PI/2).translate(x,y,0),'#1d1d1d');
+    for(const s of[-1,1])geo(new THREE.CylinderGeometry(0.75,0.75,2.6,8).rotateX(Math.PI/2).translate(x-0.3,y,s*(w/2-1.1)),'#0e0e0e');
+    if(!noMirror)for(const s of[-1,1]){geo(new THREE.CylinderGeometry(0.12,0.12,3.4,4).rotateX(-s*0.6).translate(x+0.3,y+1.4,s*(w/2-1.4)),'#777');geo(new THREE.CylinderGeometry(0.62,0.62,0.25,10).rotateZ(Math.PI/2).translate(x+0.4,y+2.9,s*(w/2-0.4)),'#bfc9d0');}};
+  const pillar=(x,y0,y1,z,lean,c,t)=>{const h=y1-y0;geo(new THREE.BoxGeometry(t||1.4,h/Math.cos(lean),t||1.4).rotateZ(lean).translate(x-Math.tan(lean)*h/2,(y0+y1)/2,z),c||D);};
+  // a closed cab: hood or flat front, dashboard, slanted A-pillars, roof lining, door tops and a steering wheel in front of the driver
+  const cab=o=>{const dx=o.dash,back=ex-o.back,len=dx-back;
+    if(o.hood)b.push(B(L/2-dx,1,W-1,(L/2+dx)/2,o.hoodY-1,0,col));
+    b.push(B(o.dashL,o.hoodY-(ey-o.low),W-1.5,dx-o.dashL/2,ey-o.low,0,D),B(o.dashL-1,0.5,W-2,dx-o.dashL/2-0.5,o.hoodY,0,G),
+      B(2.6,1.4,5,dx-o.dashL+3,o.hoodY,ez,'#101010'),                                                     // gauge hood in front of the driver
+      B(len+2,0.8,W,back+len/2,o.roofY,0,LIN));                                                              // roof lining
+    for(const zs of[1,-1]){pillar(dx+1,o.hoodY,o.roofY,zs*(W/2-0.8),o.lean,o.pc);
+      b.push(B(len,1.2,1,back+len/2,o.belt,zs*(W/2-0.5),D),B(len,o.belt-(ey-14),0.8,back+len/2,ey-14,zs*(W/2-0.4),'#454545'),
+        B(1.6,o.roofY-o.belt,1.6,back+1,o.belt,zs*(W/2-0.8),D));}                                             // door tops, door panels, B-pillar
+    b.push(B(0.6,1.3,3.4,dx-Math.tan(o.lean)*(o.roofY-o.hoodY)+0.5,o.roofY-2.2,0,'#1a1a1a'),B(0.2,1,3,dx-Math.tan(o.lean)*(o.roofY-o.hoodY)+0.2,o.roofY-2.05,0,'#9ab0bf')); // mirror
+    wheel(ex+o.wd,o.hoodY-o.wdrop,ez,o.wr,o.tilt);};
+  switch(v.type){
+    case 'car':case 'police':case 'ambulance':{const amb=v.type==='ambulance';
+      cab({dash:ex+12,back:12,hood:!amb,hoodY:ey-5,low:12,dashL:7,roofY:ey+(amb?6:5),belt:ey-5,lean:amb?0.25:0.5,wd:7,wdrop:0.4,wr:2.6,tilt:0.4});
+      if(amb)b.push(B(L/2-ex-12,1,W-1,(L/2+ex+12)/2,ey-6,0,'#f4f4f4'));
+      if(v.type==='police')b.push(B(3,0.4,6,ex+10,ey-4.5,-W*0.15,'#0b2457'));break;}
+    case 'bus':cab({dash:L/2-2,back:24,hood:false,hoodY:ey-8,low:16,dashL:6,roofY:ey+14,belt:ey-8,lean:0.04,wd:6.5,wdrop:-1.2,wr:4.2,tilt:1.0,pc:'#1b1b1b'});
+      b.push(B(2,4,W,L/2-1.5,ey+10,0,'#1b1b1b'),B(0.6,2.4,W*0.5,L/2-2.6,ey+10.8,0,'#ff9f1a'),B(1,22,1,L/2-1.6,ey-8,0,'#1b1b1b'));       // header, route board, centre pillar
+      geo(new THREE.CylinderGeometry(0.5,0.5,ey+14,6).translate(ex+3,(ey+14)/2,-W/2+7),'#c8c8c8');break;                              // grab pole
+    case 'truck':case 'firetruck':cab({dash:L/2-3,back:16,hood:false,hoodY:ey-8,low:16,dashL:6,roofY:ey+12,belt:ey-8,lean:0.12,wd:6.5,wdrop:-1,wr:4,tilt:0.95});
+      b.push(B(2,3,W,L/2-2,ey+9,0,col),B(1,18,1,L/2-2,ey-8,0,D));if(v.type==='truck')b.push(B(0.4,1.6,10,L/2-3.5,ey+9.4,0,'#ffd54f'));break;
+    case 'cng':{const fx=L/2-6,gc='#1f7a3a';b.push(B(fx-ex+12,1,W,(fx+ex-12)/2,ey+6,0,'#1b6b33'),B(1.2,1.2,W,fx,ey+5,0,gc),
+        B(5,ey-6-(ey-12),W-4,fx-2,ey-12,0,gc),B(4,0.5,W-5,fx-2.5,ey-6,0,'#145c2b'),B(1.6,1.6,1.6,fx-3,ey-5.5,0,'#111'));
+      for(const zs of[1,-1]){pillar(fx,ey-6,ey+6,zs*(W/2-1),0.08,gc,1.2);b.push(B(fx-ex+10,1,1,(fx+ex-10)/2,ey-4,zs*(W/2-0.5),gc));}
+      bar(ex+6.5,ey-6,10,true);break;}
+    case 'bike':bar(ex+9,ey-8,10.5);geo(new THREE.CylinderGeometry(1.2,1.2,0.6,12).rotateZ(Math.PI/2-0.5).translate(ex+10,ey-6.6,0),'#111');
+      geo(new THREE.CylinderGeometry(0.95,0.95,0.2,12).rotateZ(Math.PI/2-0.5).translate(ex+9.7,ey-6.45,0),'#e8f4ff');break;
+    case 'rickshaw':bar(ex+10,ey-7.5,9.5,true);geo(new THREE.SphereGeometry(0.8,8,6).translate(ex+10,ey-6.6,3),'#d4af37');break;
+    case 'boat':b.push(B(4,6,W*0.5,ex+8,ey-11,0,'#f4f4f4'),B(0.6,4,W*0.5,ex+10,ey-5,0,'#9ab0bf'));wheel(ex+5.5,ey-5,0,2.4,0.6);break;
+    case 'plane':case 'heli':{const heli=v.type==='heli';cab({dash:ex+10,back:10,hood:false,hoodY:ey-6,low:12,dashL:6,roofY:ey+(heli?7:5),belt:ey-6,lean:heli?0.15:0.75,wd:6,wdrop:0,wr:2.2,tilt:0.25});
+      b.push(B(1,heli?1:9,1,ex+10.5,ey-6,0,D));break;}
+    case 'jet':b.push(B(6,4,8,ex+8,ey-10,0,D),B(4.5,0.6,7,ex+7.5,ey-6,0,G),B(2,2,6,ex+6,ey-8.4,0,'#0d0d0d'),B(0.4,3,4,ex+10,ey-6,0,'#3fe07a'));
+      for(const zs of[1,-1])pillar(ex+11,ey-6,ey+3,zs*3.6,0.9,'#2a2a2a',1);break;
+  }
+  if(b.length)parts.push(boxesFlat(b));if(!parts.length)return null;
+  const m=new THREE.Mesh(mergeGeos(parts),new THREE.MeshLambertMaterial({vertexColors:true}));m.frustumCulled=false;return m;}
+R3.driverView=()=>R3.camMode===3&&!!player.car&&!player.car.wreck;
 function updateCamera(){
   const me=player.car||player;const a=player.car?me.a:player.a;
+  // driver's seat
+  for(const v of vehicles)if(v._ck&&v._ck.visible){v._ck.visible=false;for(const ch of v._o3.children)if(ch!==v._ck)ch.visible=true;}
+  if(R3.driverView()){const v=player.car,o=v._o3;const [ex,ey,ez,fov]=driverEye(v);const c=R3.cam;
+    if(o){if(v._ck===undefined){v._ck=cockpit(v);if(v._ck)o.add(v._ck);}
+      if(v._ck){v._ck.visible=true;if(!OPEN_SEAT.has(v.type))for(const ch of o.children)if(ch!==v._ck)ch.visible=false;}} // closed cabs: hide the outside body, show the inside
+    if(!camInit){camYaw=a;camInit=true;}if(lookT>0)lookT--;else camYaw+=wrapA(a-camYaw)*0.35;     // drag on screen / mouse to look round, it springs back
+    const ty=(v.alt||0)*(ALT[v.type]||0)+(o?o.position.y-(v.alt||0)*(ALT[v.type]||0):0),ca=Math.cos(a),sa=Math.sin(a);
+    const wx=v.x+ca*ex-sa*ez,wz=v.y+sa*ex+ca*ez;c.position.set(wx,ty+ey,wz);
+    if(Math.abs(c.fov-fov)>0.05){c.fov=fov;c.updateProjectionMatrix();}
+    c.lookAt(wx+Math.cos(camYaw)*120,ty+ey-10-(v.alt>0?8:0),wz+Math.sin(camYaw)*120);return;}
   const flying=player.car&&player.car.alt>0;
   let dist=player.car?(['bus','truck','firetruck'].includes(me.type)?240:me.type==='bike'||me.type==='rickshaw'?96:me.type==='cng'?116:140):92;
   if(flying)dist=me.type==='heli'?320:440;dist*=R3.zoom;
   if(VH<520&&!flying)dist*=1.25; // small phone screens: sit a little further back so the road ahead is visible
   if(player.car&&!flying)dist*=1+0.16*clamp(Math.abs(me.speed)/Math.max(1,me.max||6),0,1);
-  const ty=(me.alt||0)*(ALT[me.type]||0);
+  const ty=(me.alt||0)*(ALT[me.type]||0)+(me.type!=='boat'&&!(me.alt>0)?deckY(me.x,me.y):0);
   if(!camInit){camYaw=a;camInit=true;}
   if(lookT>0)lookT--;
   if(player.car){if(Math.abs(me.speed)>0.4&&me.speed>-0.4&&lookT<=0)camYaw+=wrapA(a-camYaw)*0.05;}
@@ -680,7 +741,7 @@ function updateVehicles(){
       const rollT=bike?clamp(da*v.speed*1.3,-0.42,0.42):clamp(-da*v.speed*(heavy?0.32:0.26),-0.12,0.12);
       const pitchT=clamp(dv*(heavy?0.18:0.26),-0.09,0.05);
       v._roll=(v._roll||0)+(rollT-(v._roll||0))*0.14;v._pitch=(v._pitch||0)+(pitchT-(v._pitch||0))*0.12;
-      o.rotation.order='YXZ';o.rotation.x=v._roll;o.rotation.z=v._pitch;
+      o.rotation.order='YXZ';o.rotation.x=v._roll;o.rotation.z=v._pitch+(v.type==='boat'?0:deckPitch(v.x,v.y,v.a));
       if(v.type==='cng'||v.type==='rickshaw'||v.type==='bus')o.position.y+=Math.sin(frame*0.8+v.x*0.05)*0.22*Math.min(1,Math.abs(v.speed)/3);
     }
     if(v.sink>0){o.visible=!v.sunk||v.sunkT<30;o.position.y=0.6-v.sink*34-(v.sunk?v.sunkT*0.4:0);o.rotation.order='YXZ';o.rotation.z=-v.sink*0.35;o.rotation.x=Math.sin(frame*0.05)*0.04;}

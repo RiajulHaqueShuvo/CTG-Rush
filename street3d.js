@@ -248,6 +248,72 @@ function buildWalls3(scene){
   if(fence.length){const fm=new THREE.Mesh(boxesGeometry(fence,false),new THREE.MeshLambertMaterial({color:0x8e979c,transparent:true,opacity:0.38,depthWrite:false}));scene.add(fm);}
 }
 
+// ---------- 1b1. raised bridges: deck with lanes, railings, lamp posts and concrete piers standing in the river ----------
+function buildBridges3(scene){
+  if(typeof BRIDGES==='undefined'||!BRIDGES.length)return;const {paintGeo,mergeGeos}=L();const deck=[],grey=[];const dp=[],du=[],dn=[],di=[];let n=0;
+  const quad=(a,b,c,d,nx,ny,nz,ua,ub,va,vb)=>{for(const p of[a,b,c,d]){dp.push(...p);dn.push(nx,ny,nz);}du.push(ua,va,ub,va,ub,vb,ua,vb);di.push(n,n+1,n+2,n,n+2,n+3);n+=4;};
+  const box=(x0,y0,z0,x1,y1,z1,c)=>grey.push(paintGeo(new THREE.BoxGeometry(x1-x0,y1-y0,z1-z0).translate((x0+x1)/2,(y0+y1)/2,(z0+z1)/2),c));
+  const seg=(xa,ya,xb,yb,z,w,h,c)=>{const L_=Math.hypot(xb-xa,yb-ya);grey.push(paintGeo(new THREE.BoxGeometry(L_,h,w).rotateZ(Math.atan2(yb-ya,xb-xa)).translate((xa+xb)/2,(ya+yb)/2+h/2,z),c));};
+  for(const b of BRIDGES){const Z0=b.y0*T,Z1=(b.y1+1)*T,lanes=b.y1-b.y0+1,S=Math.max(8,Math.ceil((b.X1-b.X0)/12)),dx=(b.X1-b.X0)/S,TH=6;
+    for(let k=0;k<S;k++){const xa=b.X0+k*dx,xb=xa+dx,ya=deckAt(b,xa),yb=deckAt(b,xb),ua=(xa-b.X0)/T,ub=(xb-b.X0)/T;
+      const ny=dx/Math.hypot(dx,yb-ya),nx=-(yb-ya)/Math.hypot(dx,yb-ya);
+      quad([xa,ya+0.3,Z1],[xb,yb+0.3,Z1],[xb,yb+0.3,Z0],[xa,ya+0.3,Z0],nx,ny,0,ua,ub,0,1);                                 // road surface
+      quad([xa,ya-TH,Z0],[xb,yb-TH,Z0],[xb,yb-TH,Z1],[xa,ya-TH,Z1],0,-1,0,ua,ub,0.02,0.03);                                 // underside
+      for(const [z,s] of[[Z0,-1],[Z1,1]]){const za=z+s*0.01;quad(s>0?[xa,ya-TH,za]:[xb,yb-TH,za],s>0?[xb,yb-TH,za]:[xa,ya-TH,za],s>0?[xb,yb+0.3,za]:[xa,ya+0.3,za],s>0?[xa,ya+0.3,za]:[xb,yb+0.3,za],0,0,s,0,0.1,0.02,0.03);}
+      // railings: a low concrete kerb and a steel rail on posts, along both outer edges
+      for(const [z,s] of[[Z0+1.5,1],[Z1-1.5,-1]]){seg(xa,ya,xb,yb,z,3,2.5,'#bdbab2');seg(xa,ya+14,xb,yb+14,z,1.4,1.4,'#d8dde0');seg(xa,ya+8,xb,yb+8,z,0.8,0.8,'#aeb4b8');}
+      if(k%2===0)for(const z of[Z0+1.5,Z1-1.5])box(xa-0.6,ya,z-0.6,xa+0.6,ya+15,z+0.6,'#aeb4b8');}
+    // piers: pairs of round columns under the deck wherever it is high enough, standing in the water
+    for(let x=b.X0+b.R*0.6;x<b.X1-b.R*0.5;x+=2.6*T){const h=deckAt(b,x)-TH;if(h<12)continue;
+      for(const z of[Z0+T*0.55,Z1-T*0.55])grey.push(paintGeo(new THREE.CylinderGeometry(3.4,3.8,h+12,10).translate(x,(h-12)/2,z),'#9c9a93'));
+      box(x-4,h-4,Z0+3,x+4,h,Z1-3,'#8f8d86');}
+    // lamp posts on the railing every few tiles
+    for(let x=b.X0+T;x<b.X1-T*0.5;x+=3*T){const y=deckAt(b,x),z=(Math.round((x-b.X0)/(3*T))%2)?Z0+1.5:Z1-1.5,s=z<(Z0+Z1)/2?1:-1;
+      box(x-0.8,y,z-0.8,x+0.8,y+70,z+0.8,'#6d7378');box(x-1,y+68,z,x+1,y+70,z+s*14,'#6d7378');box(x-2.2,y+65.6,z+s*12,x+2.2,y+68,z+s*16,'#fff4c4');}
+    b.lanes=lanes;}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(dp,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(dn,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(du,2));g.setIndex(di);
+  const tex=canvasTex(128,256,(c,w,h)=>{c.fillStyle='#45464d';c.fillRect(0,0,w,h);c.fillStyle='rgba(0,0,0,.18)';for(let k=0;k<160;k++)c.fillRect(Math.random()*w,Math.random()*h,2,2);
+    c.fillStyle='#9d9b94';c.fillRect(0,0,w,10);c.fillRect(0,h-10,w,10);                       // the side strips on the deck
+    c.fillStyle='rgba(255,220,120,.8)';c.fillRect(8,h/2-2,56,4);                               // centre line (dashed along the bridge)
+    c.fillStyle='rgba(255,255,255,.6)';c.fillRect(8,h/4-1.5,40,3);c.fillRect(8,h*3/4-1.5,40,3);},true);
+  // the V coordinate goes across the deck once per bridge: lane lines sit at 1/4, 1/2, 3/4 of its width
+  const dm=new THREE.Mesh(g,new THREE.MeshLambertMaterial({map:tex,side:THREE.DoubleSide}));dm.receiveShadow=true;dm.castShadow=true;scene.add(dm);
+  const gm=new THREE.Mesh(mergeGeos(grey),new THREE.MeshLambertMaterial({vertexColors:true}));gm.castShadow=true;gm.receiveShadow=true;scene.add(gm);
+  R3.bridges3=BRIDGES.length;
+}
+
+// ---------- 1b2. Kotwali Thana: blue sign board over the door, a flag pole and a gate with a boom barrier ----------
+function buildPoliceStation(scene){
+  if(typeof P_POLICE==='undefined')return;let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+  for(let i=0;i<MW*MH;i++)if(part[i]===P_POLICE){const x=i%MW,y=i/MW|0;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}
+  if(x0>x1)return;const {boxesGeometry}=L(),F=L().FLOOR,fz=(y1+1)*T,cx=(x0+x1+1)/2*T,bx=[];
+  const tex=canvasTex(1024,160,(g,w,h)=>{g.fillStyle='#123a8c';g.fillRect(0,0,w,h);g.strokeStyle='#ffd54f';g.lineWidth=8;g.strokeRect(6,6,w-12,h-12);
+    g.fillStyle='#fff';g.textAlign='center';g.font='700 62px '+BN_FONT;g.fillText('কোতোয়ালী থানা',w/2,72);g.font='900 44px Segoe UI, sans-serif';g.fillText('KOTWALI POLICE STATION',w/2,132);});
+  const sw=(x1-x0+1)*T*0.8,sign=new THREE.Mesh(new THREE.PlaneGeometry(sw,sw*160/1024),new THREE.MeshBasicMaterial({map:tex}));
+  sign.position.set(cx,F*1.05,fz+1.2);scene.add(sign);
+  bx.push({x0:cx-sw/2-1,x1:cx+sw/2+1,z0:fz,z1:fz+1,y0:F*1.05-sw*80/1024-1,y1:F*1.05+sw*80/1024+1,c:'#0b2457'});
+  bx.push({x0:cx-30,x1:cx+30,z0:fz,z1:fz+14,y0:F*0.9,y1:F*0.9+2,c:'#d8d2c4'});                       // porch roof over the door
+  for(const s of[-1,1])bx.push({x0:cx+s*28-1.5,x1:cx+s*28+1.5,z0:fz+11,z1:fz+14,y0:0,y1:F*0.9,c:'#efe9dc'});
+  // flag pole in the yard with the national flag
+  const px=(x1+1)*T+T*0.5,pz=(y1+1)*T+T*0.5;bx.push({x0:px-0.7,x1:px+0.7,z0:pz-0.7,z1:pz+0.7,y0:0,y1:8*14,c:'#d0d0d0'},{x0:px-4,x1:px+4,z0:pz-4,z1:pz+4,y0:0,y1:3,c:'#bdb6a3'});
+  const fl=canvasTex(120,72,(g,w,h)=>{g.fillStyle='#006a4e';g.fillRect(0,0,w,h);g.fillStyle='#f42a41';g.beginPath();g.arc(w*0.45,h/2,h*0.3,0,7);g.fill();});
+  const flag=new THREE.Mesh(new THREE.PlaneGeometry(30,18),new THREE.MeshLambertMaterial({map:fl,side:THREE.DoubleSide}));flag.position.set(px+15.5,8*14-11,pz);scene.add(flag);R3.policeFlag=flag;
+  // gate posts and a raised red/white boom at the yard entrance (south side, onto the road)
+  const gz=(y1+3)*T-1;for(const s of[-1,1])bx.push({x0:cx+s*40-3,x1:cx+s*40+3,z0:gz-3,z1:gz+3,y0:0,y1:30,c:'#a4473a'});
+  for(let k=0;k<6;k++)bx.push({x0:cx-41,x1:cx-39,z0:gz-1,z1:gz+1,y0:30+k*8,y1:38+k*8,c:k%2?'#ffffff':'#d32f2f'}); // boom barrier, raised
+  const m=new THREE.Mesh(boxesGeometry(bx,false),new THREE.MeshLambertMaterial({vertexColors:true}));m.castShadow=true;scene.add(m);
+}
+
+// ---------- 1b3. traffic police stands: a round white/red stand with a big umbrella in the middle of the crossing ----------
+function buildCopStands(scene){
+  if(typeof COPS==='undefined'||!COPS.size)return;const parts=[],{paintGeo,mergeGeos}=L();
+  for(const key of COPS){const [i,j]=key.split(',').map(Number),p=nodePos(i,j);ob(p.x-9,p.y-9,p.x+9,p.y+9);
+    parts.push(paintGeo(new THREE.CylinderGeometry(10,11,3,16).translate(p.x,1.5,p.y),'#c0392b'),paintGeo(new THREE.CylinderGeometry(9.4,9.6,1.4,16).translate(p.x,3.6,p.y),'#f2efe6'),
+      paintGeo(new THREE.CylinderGeometry(0.5,0.5,40,5).translate(p.x-6,22,p.y-6),'#9a9a9a'),                       // umbrella pole at the edge of the stand
+      paintGeo(new THREE.ConeGeometry(17,7,10,1,true).translate(p.x-6,45,p.y-6),'#1e5aa8'),paintGeo(new THREE.ConeGeometry(17.4,1.2,10,1,true).translate(p.x-6,41.4,p.y-6),'#ffffff'));}
+  const m=new THREE.Mesh(mergeGeos(parts),new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}));m.castShadow=true;m.receiveShadow=true;scene.add(m);
+}
+
 // ---------- 1c. traffic signals: a pole on each corner, the light faces the cars that stop there ----------
 function buildSignals(scene){
   const {B,boxesGeometry}=L();const body=[],lamps={h:{r:[],y:[],g:[]},v:{r:[],y:[],g:[]}};const PH=70; // 5 m signal poles
@@ -337,15 +403,25 @@ function drawPerson3(i,x,y,z,a,swing,look,down,sit,baseM){
 }
 function updatePeople2(){
   if(!PP)return;let i=0;const me=player.car||player;const N=PP.N;
-  const raise=(x,y)=>{const t=tileAtP(x,y);return t===SIDE||t===MARKET?2.2:0;};
+  const raise=(x,y)=>{const t=tileAtP(x,y);return t===SIDE||t===MARKET?2.2:t===BRIDGE?deckY(x,y):0;};
   for(const p of peds){if(i>=N-30)break;if(Math.abs(p.x-me.x)>1100||Math.abs(p.y-me.y)>1100)continue;
     const moving=!p.down;const sw=moving?Math.sin(p.walk||0)*0.65:0;drawPerson3(i++,p.x,raise(p.x,p.y),p.y,p.a,sw,personLook(p),p.down>0,false);}
+  // traffic police: face the stopped road, both arms out along the road that may go, one hand waving the cars on
+  if(typeof COPS!=='undefined')for(const key of COPS){if(i>=N-40)break;const [ci,cj]=key.split(',').map(Number),p=nodePos(ci,cj);if(Math.abs(p.x-me.x)>900||Math.abs(p.y-me.y)>900)continue;
+    const hGo=sigState('h')==='g',flip=(Math.floor(frame/240)+ci+cj)%2?1:-1,a=hGo?flip*Math.PI/2:(flip>0?0:Math.PI);
+    const lk=R3.copLook||(R3.copLook={st:'cop',skin:'#8d5a3b',top:'#f4f4f4',legs:'#1a2a4a',hair:'#111',cap:true,armc:'#f4f4f4',scale:1.02});
+    const j=i++;drawPerson3(j,p.x,4.3,p.y,a,0,lk,false,false);
+    const sc=lk.scale,wave=Math.sin(frame*0.16)*0.45;
+    for(const s of[-1,1]){const lift=s>0?Math.PI/2-0.05+wave:Math.PI/2-0.1;
+      Mb.makeRotationY(-a).setPosition(p.x,4.3,p.y);Mb.multiply(Sc.makeScale(sc,sc,sc));
+      Mj.copy(Mb).multiply(M.makeTranslation(0,18,s*4.6)).multiply(Rz.makeRotationX(-s*lift));PP.arm.setMatrixAt(j*2+(s>0?1:0),Mj.clone());}}
   // vendors at stalls
   for(const v of R3.vendors||[]){if(i>=N-1)break;if(Math.abs(v.x-me.x)>1000||Math.abs(v.y-me.y)>1000)continue;drawPerson3(i++,v.x,2.2,v.y,v.a,0,personLook(v),false,v.sit);}
   // riders on bikes and rickshaws: real people sitting on the seat (they lean and bump with the vehicle)
   for(const v of vehicles){if(i>=N-2)break;if(v.type!=='bike'&&v.type!=='rickshaw')continue;const o=v._o3;if(!o||!o.visible||v.wreck)continue;
     if(v.ai==='parked'&&v!==player.car)continue;if(Math.abs(v.x-me.x)>900||Math.abs(v.y-me.y)>900)continue;
-    const mine=v===player.car;let lk=mine?(R3.playerLook||(R3.playerLook={st:'shirt',skin:'#9a6644',legs:'#1c2833',hair:'#111',scale:1})):v._rlook;
+    const mine=v===player.car;if(mine&&R3.driverView&&R3.driverView())continue; // in the driver's seat you don't see your own head
+    let lk=mine?(R3.playerLook||(R3.playerLook={st:'shirt',skin:'#9a6644',legs:'#1c2833',hair:'#111',scale:1})):v._rlook;
     if(mine)lk.top=player.shirt||'#ff7a1a';
     if(!lk){const h=H(v.id||0,(v.color||'').length,240);lk=v._rlook={st:'shirt',skin:SKIN[Math.floor(h*SKIN.length)],top:v.rider||'#ecf0f1',legs:PANTS[Math.floor(h*31)%PANTS.length],hair:'#121212',scale:1,cap:v.type==='rickshaw'&&h<0.3};}
     o.updateMatrixWorld();const seat=v.type==='bike'?[-2,6.5]:[6,7];
@@ -377,10 +453,11 @@ function updateWheels(){
   for(const v of vehicles){const o=v._o3;if(!o||!o.visible||v.wreck||v.alt>0||v.sink>0)continue;if(Math.abs(v.x-me.x)>900||Math.abs(v.y-me.y)>900)continue;
     v._spin=(v._spin||0)+(v.ai==='traffic'?v.speed:v.speed)/5;
     const spec=WHEELS[v.type];
-    if(spec&&n<396){for(const [fx,fz] of spec){const z=fz===0?0:Math.sign(fz)*(v.h/2-1);M.makeRotationY(-v.a).setPosition(v.x,0,v.y);const sy=(R3.VSC&&R3.VSC[v.type]||[1,1,1])[1];
+    const dk=v.type==='boat'?0:deckY(v.x,v.y),pit=dk?deckPitch(v.x,v.y,v.a):0;const base=()=>{M.makeRotationY(-v.a).setPosition(v.x,dk,v.y);if(pit)M.multiply(Rz.makeRotationZ(pit));};
+    if(spec&&n<396){for(const [fx,fz] of spec){const z=fz===0?0:Math.sign(fz)*(v.h/2-1);base();const sy=(R3.VSC&&R3.VSC[v.type]||[1,1,1])[1];
         Mj.makeTranslation(v.w*fx,4.6*sy,z);M.multiply(Mj).multiply(Rz.makeRotationZ(-v._spin)).multiply(Sc.makeScale(sy,sy,1));WH.setMatrixAt(n++,M);}}
     else if((v.type==='rickshaw'||v.type==='bike')&&m<296){const pts=v.type==='bike'?[[v.w*0.38,0],[-v.w*0.38,0]]:[[-v.w/2+5,v.h/2-1],[-v.w/2+5,-v.h/2+1],[v.w/2-3,0]];
-      for(const [px,pz] of pts){M.makeRotationY(-v.a).setPosition(v.x,0,v.y);Mj.makeTranslation(px,6,pz);M.multiply(Mj).multiply(Rz.makeRotationZ(-v._spin*0.8));WHS.setMatrixAt(m++,M);}}}
+      for(const [px,pz] of pts){base();Mj.makeTranslation(px,6,pz);M.multiply(Mj).multiply(Rz.makeRotationZ(-v._spin*0.8));WHS.setMatrixAt(m++,M);}}}
   WH.count=n;WH.instanceMatrix.needsUpdate=true;WHS.count=m;WHS.instanceMatrix.needsUpdate=true;
 }
 let ART=null;
@@ -496,7 +573,7 @@ R3.brickTexture=brickTex;
 
 // ---------- hooks used by render3d.js ----------
 R3.buildStreet=function(scene){
-  FLOOR_=L().FLOOR;paintRoadDecals();buildRoads(scene);buildBarricades(scene);buildWalls3(scene);buildSignals(scene);buildPeople2(scene);buildWheels(scene);buildStreetLife(scene);
+  FLOOR_=L().FLOOR;paintRoadDecals();buildRoads(scene);buildBarricades(scene);buildWalls3(scene);buildBridges3(scene);buildPoliceStation(scene);buildSignals(scene);buildCopStands(scene);buildPeople2(scene);buildWheels(scene);buildStreetLife(scene);
 };
 R3.updatePeople2=updatePeople2;
 R3.decorateVehicle=decorateVehicle;
