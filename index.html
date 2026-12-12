@@ -180,9 +180,15 @@ const LAND=[[17,-1],[16,6],[17,10],[19,14],[20,20],[21,26],[23,30],[24,36],[25,4
 const RIVER=[[69,-2],[70,10],[69,20],[67,30],[64,37],[60,43],[57,50],[55,57],[54,66]];
 const RIVER_E=[[63,38],[68,45],[72,52],[75,58],[77,66]];
 const riverHalf=y=>3.1+clamp((y-30)/36,0,1)*0.6;
+// spline paths: the river centre lines and the coast are smoothed so the banks curve instead of zig-zagging
+function splinePts(P,n){const o=[];for(let k=0;k<P.length-1;k++){const a=P[Math.max(0,k-1)],b=P[k],c=P[k+1],d=P[Math.min(P.length-1,k+2)];
+  for(let s=0;s<n;s++){const t=s/n,t2=t*t,t3=t2*t;o.push([0.5*(2*b[0]+(-a[0]+c[0])*t+(2*a[0]-5*b[0]+4*c[0]-d[0])*t2+(-a[0]+3*b[0]-3*c[0]+d[0])*t3),
+    0.5*(2*b[1]+(-a[1]+c[1])*t+(2*a[1]-5*b[1]+4*c[1]-d[1])*t2+(-a[1]+3*b[1]-3*c[1]+d[1])*t3)]);}}o.push(P[P.length-1]);return o;}
+const RIVER_S=splinePts(RIVER,8),RIVER_ES=splinePts(RIVER_E,8);
+const LAND_S=splinePts(LAND.slice(0,LAND.length-2),6).concat(LAND.slice(LAND.length-2)); // the two map-border corners stay sharp
 const riverX=y=>lineX(y,RIVER);
 const riverEX=y=>lineX(y,RIVER_E);
-function inRiver(x,y){return lineDist(x,y,RIVER)<riverHalf(y)||lineDist(x,y,RIVER_E)<2.4;}
+function inRiver(x,y){return lineDist(x,y,RIVER_S)<riverHalf(y)||lineDist(x,y,RIVER_ES)<2.4;}
 const eastBank=(x,y)=>x>riverX(y);
 const southBank=eastBank; // older code name
 const peninsula=(x,y)=>y>38&&x>riverX(y)&&x<riverEX(y);
@@ -247,15 +253,72 @@ function widenMainRoads(){
     if(tileAt(L-1,y)===ROAD&&toSide(tileAt(L-2,y)))set(L-2,y,SIDE);
     if(tileAt(L+2,y)===ROAD&&toSide(tileAt(L+3,y)))set(L+3,y,SIDE);}
 }
+// ---- curved shores ----
+// waterF > 0 means river or sea (in tile units). Lakes are not part of it.
+let LAND_COAST=null;
+function waterF(x,y){if(PIERS.some(([a,b,c,d])=>x>=a&&x<=b+1&&y>=c&&y<=d+1))return -1;
+  if(!LAND_COAST)LAND_COAST=LAND_S.slice(0,LAND_S.length-1);
+  const f=Math.max(riverHalf(y)-lineDist(x,y,RIVER_S),2.4-lineDist(x,y,RIVER_ES));const d=lineDist(x,y,LAND_COAST);
+  return Math.max(f,inPoly(x,y,LAND_S)?-d:d);}
+const SOFT=t=>t===GRASS||t===SAND||t===PARK||t===FIELD||t===TREE;
+const shoreWater=(x,y)=>{const t=tileAt(x,y);return(t===WATER||t===TUNNEL)&&waterF(x+.5,y+.5)>0;};
+// boundary walls round the army base (concrete) and the airport (security fence), with gates
+const WALLS=[],WALLT=new Map();
+function buildWalls(){WALLS.length=0;WALLT.clear();
+  const inArmy=(x,y)=>x>=ARMY.x0&&x<=ARMY.x1&&y>=ARMY.y0&&y<=ARMY.y1;
+  const inAir=(x,y)=>x>=AIR.x0&&x<=AIR.x1&&y>=AIR.y0&&y<=AIR.y1&&tileAt(x,y)!==WATER&&tileAt(x,y)!==SAND;
+  const gate=(army,x,y,dx,dy)=>army?((dy===1&&x>=107&&x<=108)||(dx===-1&&y>=11&&y<=12)):((dy===-1&&x>=26&&x<=31)||(dx===1&&y>=38&&y<=39));
+  for(const [army,inR] of[[true,inArmy],[false,inAir]])for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){if(!inR(x,y))continue;
+    for(const [dx,dy] of[[1,0],[-1,0],[0,1],[0,-1]]){if(inR(x+dx,y+dy)||gate(army,x,y,dx,dy))continue;const w={x,y,dx,dy,army};WALLS.push(w);
+      const i=y*MW+x;let l=WALLT.get(i);if(!l)WALLT.set(i,l=[]);l.push(w);}}}
+function softenShores(){ // buildings, footpaths and stalls right on the bank become a grass (river) or sand (sea) verge, so the bank can curve
+  const hard=t=>t===BLD||t===SIDE||t===STALL||t===MARKET||t===CONT||t===TREE;
+  for(let y=1;y<MH-1;y++)for(let x=1;x<MW-1;x++){const i=y*MW+x,t=map[i];if(!hard(t)||(t===BLD&&part[i]>=9000))continue;
+    let sea=false,riv=false;for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)if(shoreWater(x+a,y+b)){if(isSea(x+a,y+b))sea=true;else riv=true;}
+    if(sea||riv){map[i]=sea&&!riv?SAND:GRASS;part[i]=0;}}}
+const SHORE=new Map(),LANDC={[GRASS]:'#4f8a3c',[SAND]:'#e3cf98',[PARK]:'#64a04c',[FIELD]:'#a9c760',[TREE]:'#3f7a33'};
+function buildShores(){SHORE.clear();const N=6,K=0.45; // K: the curve sits a little inside the water tiles so it never cuts into roads or buildings
+  const nb=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]],landN=(a,b)=>{const q=tileAt(a,b);return q!==BRIDGE&&q!==TUNNEL&&!shoreWater(a,b);};
+  for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){const t=tileAt(x,y),sw=shoreWater(x,y);if(!sw&&!SOFT(t))continue;
+    if(sw&&!nb.some(([a,b])=>landN(x+a,y+b)))continue;if(!sw&&!nb.some(([a,b])=>shoreWater(x+a,y+b)))continue;
+    const v=[];for(let r=0;r<=N;r++)for(let c=0;c<=N;c++)v.push(waterF(x+c/N,y+r/N)-K);
+    if(v.every(f=>(f>0)===sw))continue; // nothing to change in this tile
+    const polys=[],segs=[],S=T/N;
+    for(let r=0;r<N;r++)for(let c=0;c<N;c++){const cs=[[c,r],[c+1,r],[c+1,r+1],[c,r+1]],vs=cs.map(([a,b])=>v[b*(N+1)+a]);const poly=[],cut=[];
+      for(let k=0;k<4;k++){const k2=(k+1)%4,a=vs[k],b=vs[k2];if(a>0)poly.push([cs[k][0]*S,cs[k][1]*S]);
+        if((a>0)!==(b>0)){const t_=a/(a-b),pt=[(cs[k][0]+(cs[k2][0]-cs[k][0])*t_)*S,(cs[k][1]+(cs[k2][1]-cs[k][1])*t_)*S];poly.push(pt);cut.push(pt);}}
+      if(poly.length>=3)polys.push(poly);if(cut.length===2)segs.push(cut);else if(cut.length===4)segs.push([cut[0],cut[1]],[cut[2],cut[3]]);}
+    // land part colour: the soft ground next to it (sand, grass…), otherwise a stone embankment
+    let lc=LANDC[t]||null;if(sw){for(const [a,b] of nb.slice(0,4)){const q=tileAt(x+a,y+b);if(LANDC[q]){lc=LANDC[q];break;}}
+      if(!lc||nb.slice(0,4).some(([a,b])=>{const q=tileAt(x+a,y+b);return q!==WATER&&q!==TUNNEL&&q!==BRIDGE&&!LANDC[q];}))lc=lc==='#e3cf98'?lc:'#a39a88';}
+    SHORE.set(y*MW+x,{water:sw,polys,segs,lc:lc||'#4f8a3c',path:null});}}
+function drawShore(i,px,py){const s=SHORE.get(i);if(!s)return;
+  if(!s.path){s.path=new Path2D();for(const p of s.polys){s.path.moveTo(p[0][0],p[0][1]);for(let k=1;k<p.length;k++)s.path.lineTo(p[k][0],p[k][1]);s.path.closePath();}
+    s.foam=new Path2D();for(const [a,b] of s.segs){s.foam.moveTo(a[0],a[1]);s.foam.lineTo(b[0],b[1]);}}
+  ctx.save();ctx.translate(px,py);
+  if(s.water){ctx.fillStyle=s.lc;ctx.fillRect(0,0,T,T);ctx.fillStyle='#1d5d86';ctx.fill(s.path);}   // water tile: land where the curve says land
+  else{ctx.fillStyle='#1d5d86';ctx.fill(s.path);}                                                 // grass/sand tile: water where the curve says water
+  const sand=s.lc==='#e3cf98',stone=s.lc==='#a39a88';ctx.strokeStyle=sand?'rgba(255,255,255,.55)':stone?'#6e665a':'rgba(120,110,90,.8)';ctx.lineWidth=sand?4:stone?5:3;ctx.stroke(s.foam);
+  ctx.restore();}
 // a road tile whose next tile in this direction is open water (2+ tiles) with no bridge: gets a barricade
-const roadEndsAtWater=(x,y,dx,dy)=>{const t=tileAt(x,y);return(t===ROAD||t===DROAD)&&tileAt(x+dx,y+dy)===WATER&&tileAt(x+2*dx,y+2*dy)===WATER;};
-const isSea=(x,y)=>!inPoly(x+.5,y+.5,LAND)&&!PIERS.some(([a,b,c,d])=>x>=a&&x<=b&&y>=c&&y<=d);
+const roadEndsAtWater=(x,y,dx,dy)=>{const t=tileAt(x,y);if(!((t===ROAD||t===DROAD)&&tileAt(x+dx,y+dy)===WATER&&tileAt(x+2*dx,y+2*dy)===WATER))return false;
+  if(t===DROAD)return true;return dx?(isRoadLine(y,RL_Y)||wideRow(y)):(isRoadLine(x,RL_X)||wideCol(x));}; // only across the way the road runs, not along its side
+const BLK_CACHE=new Map();
+function blockLayout(bx,by){const key=by*100+bx;let L=BLK_CACHE.get(key);if(L)return L;L=new Array(36).fill(-2);
+  const r=hash(bx,by,6);if(r<0.12)for(let k=0;k<6;k++)L[k*6+2]=-1;else if(r<0.22)for(let k=0;k<6;k++)L[2*6+k]=-1; // galli
+  let p=0;const free=(c,r_)=>c<6&&r_<6&&L[r_*6+c]===-2;
+  for(let r_=0;r_<6;r_++)for(let c=0;c<6;c++){if(L[r_*6+c]!==-2)continue;const h=hash(bx*7+c,by*7+r_,33);
+    let w=1,d=1;if(h>0.8&&h<0.88)w=2;else if(h>=0.88&&h<0.95)d=2;else if(h>=0.95){w=2;d=2;}
+    if(!(free(c+w-1,r_)&&free(c,r_+d-1)&&free(c+w-1,r_+d-1))){w=1;d=1;}
+    for(let a=0;a<d;a++)for(let b=0;b<w;b++)L[(r_+a)*6+c+b]=p;p++;}
+  BLK_CACHE.set(key,L);return L;}
+const isSea=(x,y)=>!inPoly(x+.5,y+.5,LAND_S)&&!PIERS.some(([a,b,c,d])=>x>=a&&x<=b&&y>=c&&y<=d);
 function genMap(){
   const ax=ARMY.x0-58; // army base layout is drawn relative to its left edge
   for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){
     let t;const i=y*MW+x;const cx=x+.5,cy=y+.5;
     if(isSea(x,y)) t=WATER;                                               // Bay of Bengal
-    else if(PIERS.some(([a,b,c,d])=>x>=a&&x<=b&&y>=c&&y<=d)&&!inPoly(cx,cy,LAND)) t=PORT; // piers
+    else if(PIERS.some(([a,b,c,d])=>x>=a&&x<=b&&y>=c&&y<=d)&&!inPoly(cx,cy,LAND_S)) t=PORT; // piers
     else if(inRiver(cx,cy)) t=BRIDGE_ROWS[y]||BRIDGE_ROWS[y-1]?BRIDGE:WATER;
     else if(y===RAIL_ROW&&x>=21&&x<=64) t=RAIL;
     else if(y===RAIL_ROW+1&&STATIONS.some(s=>Math.abs(cx-s.x/T)<=4.5)) t=SIDE; // platforms
@@ -310,17 +373,10 @@ function genMap(){
           else t=FIELD;
         }
         else{
-          // a block is split into 1-9 buildings; some have a narrow galli (lane) through the middle
-          const r=hash(bx,by,6),grp3=v=>v<=2?0:v<=4?1:2,grp2=v=>v<=3?0:1;let p=0,lane=false;
-          if(r<0.05)p=0;
-          else if(r<0.14)p=grp2(lx);
-          else if(r<0.32)p=grp2(lx)+2*grp2(ly);
-          else if(r<0.52)p=grp3(lx)+3*grp2(ly);
-          else if(r<0.74)p=grp3(lx)+3*grp3(ly);
-          else if(r<0.87){if(lx===3)lane=true;else p=(lx<3?0:1)+2*grp3(ly);}
-          else{if(ly===3)lane=true;else p=(ly<3?0:1)+2*grp3(lx);}
-          if(lane)t=SIDE;
-          else{t=BLD;const id=(by*20+bx)*16+p+1;part[i]=id;colr[i]=hash(id,9,7)*NROOF|0;}
+          // a normal block is packed with many small buildings (1x1, 2x1, 1x2, 2x2 tiles), like a busy Chattogram neighbourhood; some have a galli through the middle
+          const p=blockLayout(bx,by)[(ly-1)*6+(lx-1)];
+          if(p<0)t=SIDE;
+          else{t=BLD;const id=(by*20+bx)*36+p+1;part[i]=id;colr[i]=hash(id,9,7)*NROOF|0;}
         }
       }
     }
@@ -2276,6 +2332,7 @@ function drawTiles(x0,y0,x1,y1){
         ctx.fillStyle=x<=2?'#17557d':'#1d5d86';ctx.fillRect(px,py,T,T);
         const ph=Math.sin(tm*0.03+x*0.7+y*1.3);ctx.fillStyle='rgba(255,255,255,.13)';
         ctx.fillRect(px+10+ph*6,py+14,14,2);ctx.fillRect(px+24-ph*6,py+34,12,2);
+        if(SHORE.has(y*MW+x)){drawShore(y*MW+x,px,py);break;}
         if(tileAt(x,y-1)!==WATER&&tileAt(x,y-1)!==BRIDGE){ctx.fillStyle='rgba(255,255,255,.25)';ctx.fillRect(px,py,T,3);}
         if(tileAt(x+1,y)===SAND){ctx.fillStyle='rgba(255,255,255,'+(0.25+0.15*ph)+')';ctx.fillRect(px+T-5,py,5,T);}
         break;}
@@ -2294,8 +2351,9 @@ function drawTiles(x0,y0,x1,y1){
         ctx.fillStyle='rgba(60,90,30,.22)';for(let k=6;k<T;k+=10)ctx.fillRect(px,py+k,T,2);
         ctx.fillStyle='rgba(120,90,50,.35)';if(x%3===0)ctx.fillRect(px,py,2,T);if(y%3===0)ctx.fillRect(px,py,T,2);
         break;}
-      case DROAD: // base under a diagonal road: verge
-        ctx.fillStyle='#8fa36f';ctx.fillRect(px,py,T,T);break;
+      case DROAD:{ // base under a diagonal road: verge; next to a grid road it is paved like the footpath corner
+        const rn=[[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>tileAt(x+a,y+b)===ROAD);
+        ctx.fillStyle=rn?'#a39d92':'#8fa36f';ctx.fillRect(px,py,T,T);break;}
       case TUNNEL:{ // river water with the tunnel visible underneath
         ctx.fillStyle='#1d5d86';ctx.fillRect(px,py,T,T);
         ctx.fillStyle='rgba(20,20,30,.45)';ctx.fillRect(px,py+(y%10===6?8:0),T,T-8);
@@ -2324,6 +2382,9 @@ function drawTiles(x0,y0,x1,y1){
         if(id<9000&&colr[i]<NROOF)roofDetail(px,py,x,y,id,h);
         break;}
     }
+    if(t!==WATER&&SHORE.has(i))drawShore(i,px,py);
+    const wl=WALLT.get(i);if(wl)for(const w of wl){ctx.fillStyle=w.army?'#d8d2c0':'#9aa3a8';const k=5;
+      if(w.dx===1)ctx.fillRect(px+T-k,py,k,T);else if(w.dx===-1)ctx.fillRect(px,py,k,T);else if(w.dy===1)ctx.fillRect(px,py+T-k,T,k);else ctx.fillRect(px,py,T,k);}
   }
 }
 // Everyday flat roofs: a low wall round the edge, a little texture, and rooftop life
@@ -3143,7 +3204,7 @@ document.getElementById('newgame').onclick=()=>{if(confirm('Erase your saved gam
 let hadSave=false;
 
 function initWorld(){
-  genMap();widenMainRoads();buildRoadGraph();initSignals();placeOnShore();buildMini();
+  genMap();widenMainRoads();softenShores();buildShores();buildWalls();buildRoadGraph();initSignals();placeOnShore();buildMini();
   const s=AGRABAD;player.x=s.x;player.y=s.y;player.a=Math.PI/2;
   vehicles.push(makeVehicle('cng',37.6*T,38.6*T,Math.PI/2));
   ensureSpecials(true);

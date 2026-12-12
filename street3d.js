@@ -229,6 +229,25 @@ function buildBarricades(scene){
   spots.forEach(([x,z,a],k)=>{m.makeRotationY(a).setPosition(x,0,z);im.setMatrixAt(k,m);});im.castShadow=true;scene.add(im);
 }
 
+// ---------- 1e. boundary walls: army base (concrete wall + barbed wire) and airport (security fence) ----------
+function buildWalls3(scene){
+  const {boxesGeometry}=L();const solid=[],fence=[];
+  for(const w of WALLS){const {x,y,dx,dy,army}=w;const o=3; // just inside the edge
+    let x0,x1,z0,z1;if(dx){const ex=dx>0?(x+1)*T-o:x*T+o;x0=ex-2;x1=ex+2;z0=y*T;z1=(y+1)*T;}else{const ez=dy>0?(y+1)*T-o:y*T+o;z0=ez-2;z1=ez+2;x0=x*T;x1=(x+1)*T;}
+    ob(x0,z0,x1,z1);
+    if(army){solid.push({x0,x1,z0,z1,y0:0,y1:17,c:'#cfc8b6'},{x0:x0-0.8,x1:x1+0.8,z0:z0-0.8,z1:z1+0.8,y0:17,y1:18.5,c:'#8d8778'},{x0:x0-0.4,x1:x1+0.4,z0:z0-0.4,z1:z1+0.4,y0:0,y1:2.5,c:'#7d776a'});
+      const px=dx?(x0+x1)/2:x*T,pz=dx?y*T:(z0+z1)/2;solid.push({x0:px-2.6,x1:px+2.6,z0:pz-2.6,z1:pz+2.6,y0:0,y1:19,c:'#bdb6a3'});
+      for(let k=0;k<3;k++)solid.push(dx?{x0:(x0+x1)/2-0.3,x1:(x0+x1)/2+0.3,z0,z1,y0:20+k*1.6,y1:20.5+k*1.6,c:'#4a4a4a'}:{x0,x1,z0:(z0+z1)/2-0.3,z1:(z0+z1)/2+0.3,y0:20+k*1.6,y1:20.5+k*1.6,c:'#4a4a4a'}); // barbed wire
+      for(const t_ of[0.25,0.75]){const qx=dx?(x0+x1)/2:x0+(x1-x0)*t_,qz=dx?z0+(z1-z0)*t_:(z0+z1)/2;solid.push({x0:qx-0.4,x1:qx+0.4,z0:qz-0.4,z1:qz+0.4,y0:18.5,y1:24,c:'#4a4a4a'});}}
+    else{solid.push({x0:x0+1,x1:x1-1,z0:z0+1,z1:z1-1,y0:0,y1:4,c:'#b9b4a8'});if(dx){x0+=1.6;x1-=1.6;}else{z0+=1.6;z1-=1.6;}
+      fence.push({x0,x1,z0,z1,y0:4,y1:20,c:'#ffffff'});
+      for(const t_ of[0,0.5]){const qx=dx?(x0+x1)/2:x0+(x1-x0)*t_,qz=dx?z0+(z1-z0)*t_:(z0+z1)/2;solid.push({x0:qx-0.8,x1:qx+0.8,z0:qz-0.8,z1:qz+0.8,y0:0,y1:22,c:'#6d7378'});}
+      solid.push(dx?{x0,x1,z0,z1,y0:20,y1:21,c:'#6d7378'}:{x0,x1,z0,z1,y0:20,y1:21,c:'#6d7378'});}}
+  R3.walls=WALLS.length;if(!WALLS.length)return;
+  const m=new THREE.Mesh(boxesGeometry(solid,false),new THREE.MeshLambertMaterial({vertexColors:true}));m.castShadow=true;m.receiveShadow=true;scene.add(m);
+  if(fence.length){const fm=new THREE.Mesh(boxesGeometry(fence,false),new THREE.MeshLambertMaterial({color:0x8e979c,transparent:true,opacity:0.38,depthWrite:false}));scene.add(fm);}
+}
+
 // ---------- 1c. traffic signals: a pole on each corner, the light faces the cars that stop there ----------
 function buildSignals(scene){
   const {B,boxesGeometry}=L();const body=[],lamps={h:{r:[],y:[],g:[]},v:{r:[],y:[],g:[]}};const PH=40;
@@ -385,7 +404,7 @@ function decorateVehicle(v,o){
 
 // ---------- 4. street life: stalls, carts, signs, bunting, banners, billboards, bus stops, bins ----------
 function buildStreetLife(scene){
-  const {B,boxesGeometry,buildingHeight}=L();const props=[];R3.vendors=[];
+  const {B,boxesGeometry,buildingHeight,bLots}=L();const props=[];R3.vendors=[];
   const used=new Set();const free=(x,y)=>!used.has(x+','+y);
   // tea stalls and fruit carts on footpaths next to roads, in the city
   for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){
@@ -413,7 +432,7 @@ function buildStreetLife(scene){
   const groups=new Map();for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){const i=y*MW+x;if(map[i]!==BLD||!part[i]||part[i]>=9000)continue;const id=part[i];
     let g=groups.get(id);if(!g){g={id,x0:x,x1:x,y0:y,y1:y,n:0,c:colr[i]};groups.set(id,g);}g.x0=Math.min(g.x0,x);g.x1=Math.max(g.x1,x);g.y0=Math.min(g.y0,y);g.y1=Math.max(g.y1,y);g.n++;}
   const signQ=[],adQ=[],balc=[],cloth=[],shopQ=[];const NS=SHOPS.length;const AW=['#1e88e5','#43a047','#e53935','#f9a825','#00897b','#6d4c41'];
-  for(const g of groups.values()){if((g.x1-g.x0+1)*(g.y1-g.y0+1)!==g.n)continue;const hgt=buildingHeight(g.id,g.c,g.n);if(hgt<=FLOOR_*1.5)continue;
+  for(const g of groups.values()){if((g.x1-g.x0+1)*(g.y1-g.y0+1)!==g.n)continue;const lots=bLots(g,buildingHeight(g.id,g.c,g.n)),hgt=Math.min(...lots.map(l=>l.h));if(hgt<=FLOOR_*1.5)continue;
     const x0=g.x0*T+3,x1=(g.x1+1)*T-3,z0=g.y0*T+3,z1=(g.y1+1)*T-3;
     const sides=[];if(sideLike(tileAt(g.x0,g.y1+1)))sides.push('s');if(sideLike(tileAt(g.x0,g.y0-1)))sides.push('n');if(sideLike(tileAt(g.x1+1,g.y0)))sides.push('e');if(sideLike(tileAt(g.x0-1,g.y0)))sides.push('w');
     const SY0=FLOOR_*0.62,SY1=FLOOR_*0.95;
@@ -444,7 +463,7 @@ function buildStreetLife(scene){
           if(sd==='s'||sd==='n'){const ez=sd==='s'?bb.z1-0.2:bb.z0-0.3;cloth.push({x0:bb.x0+3+c*7,x1:bb.x0+8+c*7,z0:ez,z1:ez+0.5,y0:yb+3,y1:yb+11,c:cc});}
           else{const ex=sd==='e'?bb.x1-0.2:bb.x0-0.3;cloth.push({x0:ex,x1:ex+0.5,z0:bb.z0+3+c*7,z1:bb.z0+8+c*7,y0:yb+3,y1:yb+11,c:cc});}}}}}}
     // rooftop billboard on some tall buildings
-    if(hgt>FLOOR_*5&&H(g.id,9,246)<0.3){const k=Math.floor(H(g.id,10,247)*ADS.length);const uvw=[0,1-(k+1)/4,1,1-k/4];const cz=(z0+z1)/2,cx=(x0+x1)/2;
+    if(lots.length===1&&hgt>FLOOR_*5&&H(g.id,9,246)<0.3){const k=Math.floor(H(g.id,10,247)*ADS.length);const uvw=[0,1-(k+1)/4,1,1-k/4];const cz=(z0+z1)/2,cx=(x0+x1)/2;
       adQ.push(wallQuad(cx-40,cz,cx+40,cz,hgt+14,hgt+44,[0,0,1],uvw),wallQuad(cx+40,cz-0.5,cx-40,cz-0.5,hgt+14,hgt+44,[0,0,-1],uvw));balc.push({x0:cx-38,x1:cx-36,z0:cz-1,z1:cz+1,y0:hgt,y1:hgt+14,c:'#555'},{x0:cx+36,x1:cx+38,z0:cz-1,z1:cz+1,y0:hgt,y1:hgt+14,c:'#555'});}}
   const shT=shopfrontTex(false),shL=shopfrontTex(true);shT.wrapS=shL.wrapS=THREE.RepeatWrapping;
   R3.shopMat=new THREE.MeshLambertMaterial({map:shT,emissiveMap:shL,emissive:0xffffff,emissiveIntensity:0});const shm=new THREE.Mesh(quadsGeometry(shopQ),R3.shopMat);shm.receiveShadow=true;scene.add(shm);
@@ -477,7 +496,7 @@ R3.brickTexture=brickTex;
 
 // ---------- hooks used by render3d.js ----------
 R3.buildStreet=function(scene){
-  FLOOR_=L().FLOOR;paintRoadDecals();buildRoads(scene);buildBarricades(scene);buildSignals(scene);buildPeople2(scene);buildWheels(scene);buildStreetLife(scene);
+  FLOOR_=L().FLOOR;paintRoadDecals();buildRoads(scene);buildBarricades(scene);buildWalls3(scene);buildSignals(scene);buildPeople2(scene);buildWheels(scene);buildStreetLife(scene);
 };
 R3.updatePeople2=updatePeople2;
 R3.decorateVehicle=decorateVehicle;
