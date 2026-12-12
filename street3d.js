@@ -182,7 +182,7 @@ function buildRoads(scene){
   for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){if(!sideLike(tileAt(x,y))||southBank(x+.5,y+.5)&&H(x,y,215)<0.6)continue;
     const dirs=[[0,-1],[0,1],[-1,0],[1,0]];for(const [dx,dy] of dirs){if(!roadLike(tileAt(x+dx,y+dy)))continue;
       const along=dx===0?x:y;if(along%3!==0)continue;const px=(x+.5)*T+dx*17,pz=(y+.5)*T+dy*17;poles.push({x:px,z:pz,o:dx===0?'h':'v',dx,dy});break;}}
-  const PH=58;
+  const PH=112; // 8 m electric poles
   for(const p of poles){pb.push(B(3,PH,3,p.x,0,p.z,'#8d8d8d'));obc(p.x,p.z,4,4);const along=p.o==='h';pb.push(along?B(24,2,2,p.x,PH-6,p.z,'#6d6d6d'):B(2,2,24,p.x,PH-6,p.z,'#6d6d6d'));
     pb.push(B(5,4,5,p.x,PH-14,p.z,'#1b1b1b'));if(H(p.x|0,p.z|0,216)<0.12)pb.push(B(8,10,7,p.x+(along?0:6),PH-30,p.z+(along?6:0),'#5f6a6a'));} // cable knots, transformers
   const pm=new THREE.Mesh(boxesGeometry(pb,false),new THREE.MeshLambertMaterial({vertexColors:true}));pm.castShadow=true;scene.add(pm);
@@ -201,14 +201,14 @@ function buildRoads(scene){
   R3.poles=poles;
 
   // elevated metro viaduct over CDA Avenue with two stations (decorative)
-  const vb=[],VX=47*T,VY0=9*T,VY1=45*T,DH=84;
-  vb.push(B(38,6,VY1-VY0,VX,DH,(VY0+VY1)/2,'#c9c4b8'));vb.push(B(4,6,VY1-VY0,VX-19,DH+6,(VY0+VY1)/2,'#b0aa9c'),B(4,6,VY1-VY0,VX+19,DH+6,(VY0+VY1)/2,'#b0aa9c'));
-  for(let z=VY0+T;z<VY1;z+=3*T){const zr=Math.floor(z/T);if(Math.abs(z/T-RAIL_ROW-0.5)<1.2||isRoadLine(zr,RL_Y)||isRoadLine(zr-1,RL_Y)||isRoadLine(zr+1,RL_Y))continue;obc(VX,z,10,10);vb.push(B(10,DH,10,VX,0,z,'#bdb8ad'),B(30,6,14,VX,DH-6,z,'#aaa496'));}
-  for(const sz of[18.5*T,40.5*T]){vb.push(B(236,4,4*T,VX,DH+12,sz,'#d35400'),B(228,10,4*T,VX,DH,sz,'#e5e0d3'));for(const sx of[-1,1])for(const dz of[-1,1]){vb.push(B(8,DH,8,VX+sx*108,0,sz+dz*T,'#bdb8ad'));obc(VX+sx*108,sz+dz*T,8,8);}}
+  const vb=[],VX=47*T,VY0=9*T,VY1=45*T,DH=120;
+  vb.push(B(60,8,VY1-VY0,VX,DH,(VY0+VY1)/2,'#c9c4b8'));vb.push(B(4,12,VY1-VY0,VX-29,DH+8,(VY0+VY1)/2,'#b0aa9c'),B(4,12,VY1-VY0,VX+29,DH+8,(VY0+VY1)/2,'#b0aa9c'));
+  for(let z=VY0+T;z<VY1;z+=3*T){const zr=Math.floor(z/T);if(Math.abs(z/T-RAIL_ROW-0.5)<1.2||isRoadLine(zr,RL_Y)||isRoadLine(zr-1,RL_Y)||isRoadLine(zr+1,RL_Y))continue;obc(VX,z,16,16);vb.push(B(16,DH,16,VX,0,z,'#bdb8ad'),B(48,10,22,VX,DH-10,z,'#aaa496'));}
+  for(const sz of[18.5*T,40.5*T]){vb.push(B(236,4,4*T,VX,DH+66,sz,'#d35400'),B(228,10,4*T,VX,DH,sz,'#e5e0d3'));for(const sx of[-1,1])for(const dz of[-1,1]){vb.push(B(8,DH,8,VX+sx*108,0,sz+dz*T,'#bdb8ad'));obc(VX+sx*108,sz+dz*T,8,8);}}
   const vm=new THREE.Mesh(boxesGeometry(vb,false),new THREE.MeshLambertMaterial({vertexColors:true}));vm.castShadow=true;vm.receiveShadow=true;scene.add(vm);
   // little metro train running on it
-  const mt=new THREE.Group();for(let k=0;k<3;k++){const m=new THREE.Mesh(boxesGeometry([B(26,16,90,0,0,0,'#eceff1'),B(27,5,86,0,7,0,'#22303a'),B(27,2,90,0,3,0,'#c0392b')],false),new THREE.MeshLambertMaterial({vertexColors:true}));m.position.z=(k-1)*94;m.castShadow=true;mt.add(m);}
-  mt.position.set(VX,DH+6,VY0+200);scene.add(mt);R3.metro={g:mt,z:VY0+200,dir:1,y0:VY0+150,y1:VY1-150,wait:0};
+  const mt=new THREE.Group();for(let k=0;k<3;k++){const m=new THREE.Mesh(boxesGeometry([B(40,50,150,0,0,0,'#eceff1'),B(41,14,144,0,24,0,'#22303a'),B(41,4,150,0,10,0,'#c0392b')],false),new THREE.MeshLambertMaterial({vertexColors:true}));m.position.z=(k-1)*154;m.castShadow=true;mt.add(m);}
+  mt.position.set(VX,DH+8,VY0+260);scene.add(mt);R3.metro={g:mt,z:VY0+260,dir:1,y0:VY0+240,y1:VY1-240,wait:0};
 }
 
 // ---------- 1d. barricades: orange plastic road barriers where a road runs into open water ----------
@@ -226,7 +226,7 @@ function buildBarricades(scene){
     ob(Math.min(ex,ex)-(dx?3:T/2),ez-(dx?T/2:3),ex+(dx?3:T/2),ez+(dx?T/2:3));}                  // you can't drive through
   R3.barricades=spots.length;if(!spots.length)return;
   const im=new THREE.InstancedMesh(barricadeGeo(),new THREE.MeshLambertMaterial({vertexColors:true}),spots.length);const m=new THREE.Matrix4();
-  spots.forEach(([x,z,a],k)=>{m.makeRotationY(a).setPosition(x,0,z);im.setMatrixAt(k,m);});im.castShadow=true;scene.add(im);
+  const sc_=new THREE.Matrix4().makeScale(1.3,1.3,1.3);spots.forEach(([x,z,a],k)=>{m.makeRotationY(a).multiply(sc_).setPosition(x,0,z);im.setMatrixAt(k,m);});im.castShadow=true;scene.add(im);
 }
 
 // ---------- 1e. boundary walls: army base (concrete wall + barbed wire) and airport (security fence) ----------
@@ -235,14 +235,14 @@ function buildWalls3(scene){
   for(const w of WALLS){const {x,y,dx,dy,army}=w;const o=3; // just inside the edge
     let x0,x1,z0,z1;if(dx){const ex=dx>0?(x+1)*T-o:x*T+o;x0=ex-2;x1=ex+2;z0=y*T;z1=(y+1)*T;}else{const ez=dy>0?(y+1)*T-o:y*T+o;z0=ez-2;z1=ez+2;x0=x*T;x1=(x+1)*T;}
     ob(x0,z0,x1,z1);
-    if(army){solid.push({x0,x1,z0,z1,y0:0,y1:17,c:'#cfc8b6'},{x0:x0-0.8,x1:x1+0.8,z0:z0-0.8,z1:z1+0.8,y0:17,y1:18.5,c:'#8d8778'},{x0:x0-0.4,x1:x1+0.4,z0:z0-0.4,z1:z1+0.4,y0:0,y1:2.5,c:'#7d776a'});
-      const px=dx?(x0+x1)/2:x*T,pz=dx?y*T:(z0+z1)/2;solid.push({x0:px-2.6,x1:px+2.6,z0:pz-2.6,z1:pz+2.6,y0:0,y1:19,c:'#bdb6a3'});
-      for(let k=0;k<3;k++)solid.push(dx?{x0:(x0+x1)/2-0.3,x1:(x0+x1)/2+0.3,z0,z1,y0:20+k*1.6,y1:20.5+k*1.6,c:'#4a4a4a'}:{x0,x1,z0:(z0+z1)/2-0.3,z1:(z0+z1)/2+0.3,y0:20+k*1.6,y1:20.5+k*1.6,c:'#4a4a4a'}); // barbed wire
-      for(const t_ of[0.25,0.75]){const qx=dx?(x0+x1)/2:x0+(x1-x0)*t_,qz=dx?z0+(z1-z0)*t_:(z0+z1)/2;solid.push({x0:qx-0.4,x1:qx+0.4,z0:qz-0.4,z1:qz+0.4,y0:18.5,y1:24,c:'#4a4a4a'});}}
-    else{solid.push({x0:x0+1,x1:x1-1,z0:z0+1,z1:z1-1,y0:0,y1:4,c:'#b9b4a8'});if(dx){x0+=1.6;x1-=1.6;}else{z0+=1.6;z1-=1.6;}
-      fence.push({x0,x1,z0,z1,y0:4,y1:20,c:'#ffffff'});
-      for(const t_ of[0,0.5]){const qx=dx?(x0+x1)/2:x0+(x1-x0)*t_,qz=dx?z0+(z1-z0)*t_:(z0+z1)/2;solid.push({x0:qx-0.8,x1:qx+0.8,z0:qz-0.8,z1:qz+0.8,y0:0,y1:22,c:'#6d7378'});}
-      solid.push(dx?{x0,x1,z0,z1,y0:20,y1:21,c:'#6d7378'}:{x0,x1,z0,z1,y0:20,y1:21,c:'#6d7378'});}}
+    if(army){solid.push({x0,x1,z0,z1,y0:0,y1:34,c:'#cfc8b6'},{x0:x0-0.8,x1:x1+0.8,z0:z0-0.8,z1:z1+0.8,y0:34,y1:36,c:'#8d8778'},{x0:x0-0.4,x1:x1+0.4,z0:z0-0.4,z1:z1+0.4,y0:0,y1:2.5,c:'#7d776a'});
+      const px=dx?(x0+x1)/2:x*T,pz=dx?y*T:(z0+z1)/2;solid.push({x0:px-2.6,x1:px+2.6,z0:pz-2.6,z1:pz+2.6,y0:0,y1:37,c:'#bdb6a3'});
+      for(let k=0;k<3;k++)solid.push(dx?{x0:(x0+x1)/2-0.3,x1:(x0+x1)/2+0.3,z0,z1,y0:38+k*2,y1:38.5+k*2,c:'#4a4a4a'}:{x0,x1,z0:(z0+z1)/2-0.3,z1:(z0+z1)/2+0.3,y0:38+k*2,y1:38.5+k*2,c:'#4a4a4a'}); // barbed wire
+      for(const t_ of[0.25,0.75]){const qx=dx?(x0+x1)/2:x0+(x1-x0)*t_,qz=dx?z0+(z1-z0)*t_:(z0+z1)/2;solid.push({x0:qx-0.4,x1:qx+0.4,z0:qz-0.4,z1:qz+0.4,y0:36,y1:44,c:'#4a4a4a'});}}
+    else{solid.push({x0:x0+1,x1:x1-1,z0:z0+1,z1:z1-1,y0:0,y1:6,c:'#b9b4a8'});if(dx){x0+=1.6;x1-=1.6;}else{z0+=1.6;z1-=1.6;}
+      fence.push({x0,x1,z0,z1,y0:6,y1:34,c:'#ffffff'});
+      for(const t_ of[0,0.5]){const qx=dx?(x0+x1)/2:x0+(x1-x0)*t_,qz=dx?z0+(z1-z0)*t_:(z0+z1)/2;solid.push({x0:qx-0.8,x1:qx+0.8,z0:qz-0.8,z1:qz+0.8,y0:0,y1:36,c:'#6d7378'});}
+      solid.push({x0,x1,z0,z1,y0:34,y1:35,c:'#6d7378'});}}
   R3.walls=WALLS.length;if(!WALLS.length)return;
   const m=new THREE.Mesh(boxesGeometry(solid,false),new THREE.MeshLambertMaterial({vertexColors:true}));m.castShadow=true;m.receiveShadow=true;scene.add(m);
   if(fence.length){const fm=new THREE.Mesh(boxesGeometry(fence,false),new THREE.MeshLambertMaterial({color:0x8e979c,transparent:true,opacity:0.38,depthWrite:false}));scene.add(fm);}
@@ -250,7 +250,7 @@ function buildWalls3(scene){
 
 // ---------- 1c. traffic signals: a pole on each corner, the light faces the cars that stop there ----------
 function buildSignals(scene){
-  const {B,boxesGeometry}=L();const body=[],lamps={h:{r:[],y:[],g:[]},v:{r:[],y:[],g:[]}};const PH=40;
+  const {B,boxesGeometry}=L();const body=[],lamps={h:{r:[],y:[],g:[]},v:{r:[],y:[],g:[]}};const PH=70; // 5 m signal poles
   for(const key of SIGNALS){const [i,j]=key.split(',').map(Number),p=nodePos(i,j),hx=crossHalf('h',i,j),hz=crossHalf('v',i,j);
     // [corner x, corner z, which lights, arm direction x/z, light faces]
     const corners=[[-1,-1,'h',[0,1],[-1,0]],[1,1,'h',[0,-1],[1,0]],[1,-1,'v',[-1,0],[0,-1]],[-1,1,'v',[1,0],[0,1]]];
@@ -259,7 +259,7 @@ function buildSignals(scene){
       const reach=(arm[0]?hx:hz)*0.55,ex=cx+arm[0]*reach,ez=cz+arm[1]*reach;
       body.push(arm[0]?B(reach+2,1.6,1.6,(cx+ex)/2,PH-3,cz,'#2f3337'):B(1.6,1.6,reach+2,cx,PH-3,(cz+ez)/2,'#2f3337'));
       // the head hangs from the end of the arm; a small second head sits low on the pole
-      for(const [hx_,hz_,hy,sc] of[[ex,ez,PH-17,1],[cx,cz,18,0.75]]){
+      for(const [hx_,hz_,hy,sc] of[[ex,ez,PH-17,1],[cx,cz,30,0.75]]){
         const w=face[0]?3.4*sc:5.6*sc,d=face[0]?5.6*sc:3.4*sc;body.push({x0:hx_-w/2,x1:hx_+w/2,z0:hz_-d/2,z1:hz_+d/2,y0:hy,y1:hy+15*sc,c:'#1b1d20'});
         const fx=hx_+face[0]*(w/2+0.3),fz=hz_+face[1]*(d/2+0.3);
         ['r','y','g'].forEach((c,k)=>{const y=hy+(11.5-k*4.4)*sc,r=1.6*sc;
@@ -377,8 +377,8 @@ function updateWheels(){
   for(const v of vehicles){const o=v._o3;if(!o||!o.visible||v.wreck||v.alt>0||v.sink>0)continue;if(Math.abs(v.x-me.x)>900||Math.abs(v.y-me.y)>900)continue;
     v._spin=(v._spin||0)+(v.ai==='traffic'?v.speed:v.speed)/5;
     const spec=WHEELS[v.type];
-    if(spec&&n<396){for(const [fx,fz] of spec){const z=fz===0?0:Math.sign(fz)*(v.h/2-1);M.makeRotationY(-v.a).setPosition(v.x,0,v.y);
-        Mj.makeTranslation(v.w*fx,4.6,z);M.multiply(Mj).multiply(Rz.makeRotationZ(-v._spin));WH.setMatrixAt(n++,M);}}
+    if(spec&&n<396){for(const [fx,fz] of spec){const z=fz===0?0:Math.sign(fz)*(v.h/2-1);M.makeRotationY(-v.a).setPosition(v.x,0,v.y);const sy=(R3.VSC&&R3.VSC[v.type]||[1,1,1])[1];
+        Mj.makeTranslation(v.w*fx,4.6*sy,z);M.multiply(Mj).multiply(Rz.makeRotationZ(-v._spin)).multiply(Sc.makeScale(sy,sy,1));WH.setMatrixAt(n++,M);}}
     else if((v.type==='rickshaw'||v.type==='bike')&&m<296){const pts=v.type==='bike'?[[v.w*0.38,0],[-v.w*0.38,0]]:[[-v.w/2+5,v.h/2-1],[-v.w/2+5,-v.h/2+1],[v.w/2-3,0]];
       for(const [px,pz] of pts){M.makeRotationY(-v.a).setPosition(v.x,0,v.y);Mj.makeTranslation(px,6,pz);M.multiply(Mj).multiply(Rz.makeRotationZ(-v._spin*0.8));WHS.setMatrixAt(m++,M);}}}
   WH.count=n;WH.instanceMatrix.needsUpdate=true;WHS.count=m;WHS.instanceMatrix.needsUpdate=true;
@@ -423,7 +423,7 @@ function buildStreetLife(scene){
       R3.vendors.push({x:cx-road[0]*12,y:cz-road[1]*12,a:face,style:'lungi',shirt:'#c0392b',id:x*3+y*11});}}
   // bus stop shelters and dustbins on the main roads
   for(const [i,j] of NODES){const p=nodePos(i,j);if(southBank(p.x/T,p.y/T))continue;const hv=H(i,j,242);
-    if(hv<0.5){const x=p.x+1.8*T,z=p.y-1.35*T;if(sideLike(tileAtP(x,z))){obc(x,z-3,36,6);cbk(x-18,z-6,x+18,z+6,26);props.push(B(36,2,12,x,24,z,'#c0392b'),B(2,22,2,x-16,2.2,z-5,'#777'),B(2,22,2,x+16,2.2,z-5,'#777'),B(30,3,6,x,6,z-3,'#7a5230'),B(36,10,1,x,12,z-6,'#d8f0ff'));
+    if(hv<0.5){const x=p.x+1.8*T,z=p.y-1.35*T;if(sideLike(tileAtP(x,z))){obc(x,z-3,36,6);cbk(x-18,z-6,x+18,z+6,38);props.push(B(36,2,12,x,36,z,'#c0392b'),B(2,34,2,x-16,2.2,z-5,'#777'),B(2,34,2,x+16,2.2,z-5,'#777'),B(30,3,6,x,6,z-3,'#7a5230'),B(36,16,1,x,16,z-6,'#d8f0ff'));
       R3.vendors.push({x:x+6,y:z-1,a:Math.PI/2,style:'shirt',shirt:'#2980b9',id:i*13+j,sit:true});R3.busStops=(R3.busStops||[]).concat([{x,z}]);}}
     const bx=p.x-1.4*T,bz=p.y+1.45*T;if(sideLike(tileAtP(bx,bz)))obc(bx,bz,6,6),props.push(B(6,9,6,bx,2.2,bz,'#1e8449'),B(7,1.5,7,bx,11.2,bz,'#145a32'));}
   const pm=new THREE.Mesh(boxesGeometry(props,false),new THREE.MeshLambertMaterial({vertexColors:true}));pm.castShadow=true;pm.receiveShadow=true;scene.add(pm);
@@ -435,10 +435,10 @@ function buildStreetLife(scene){
   for(const g of groups.values()){if((g.x1-g.x0+1)*(g.y1-g.y0+1)!==g.n)continue;const lots=bLots(g,buildingHeight(g.id,g.c,g.n)),hgt=Math.min(...lots.map(l=>l.h));if(hgt<=FLOOR_*1.5)continue;
     const x0=g.x0*T+3,x1=(g.x1+1)*T-3,z0=g.y0*T+3,z1=(g.y1+1)*T-3;
     const sides=[];if(sideLike(tileAt(g.x0,g.y1+1)))sides.push('s');if(sideLike(tileAt(g.x0,g.y0-1)))sides.push('n');if(sideLike(tileAt(g.x1+1,g.y0)))sides.push('e');if(sideLike(tileAt(g.x0-1,g.y0)))sides.push('w');
-    const SY0=FLOOR_*0.62,SY1=FLOOR_*0.95;
+    const SY0=FLOOR_*0.82,SY1=FLOOR_*0.98; // shop sign over the shutter
     for(const sd of sides){const len=(sd==='s'||sd==='n')?x1-x0:z1-z0;const sw=Math.min(len-8,80),k=Math.floor(H(g.id,sd.charCodeAt(0),243)*NS);
       const u0=(k%2)*0.5,v0=1-((k>>1)+1)/8,uvw=[u0,v0,u0+0.5,v0+0.125];const mid=(sd==='s'||sd==='n')?(x0+x1)/2:(z0+z1)/2;
-      {const u0=H(g.id,sd.charCodeAt(0),251),ul=len/288,SH=15,o=1.15;
+      {const u0=H(g.id,sd.charCodeAt(0),251),ul=len/288,SH=32,o=1.15; // shop fronts 2.3 m
         if(sd==='s')shopQ.push(wallQuad(x0,z1+o,x1,z1+o,0,SH,[0,0,1],[u0,0,u0+ul,1]));
         if(sd==='n')shopQ.push(wallQuad(x1,z0-o,x0,z0-o,0,SH,[0,0,-1],[u0,0,u0+ul,1]));
         if(sd==='e')shopQ.push(wallQuad(x1+o,z1,x1+o,z0,0,SH,[1,0,0],[u0,0,u0+ul,1]));
@@ -458,7 +458,7 @@ function buildStreetLife(scene){
         const box=(cx,cz,w,d)=>({x0:cx-w/2,x1:cx+w/2,z0:cz-d/2,z1:cz+d/2});const out=8;let cx,cz,w,d;
         if(sd==='s'){cx=along;cz=z1+out/2;w=26;d=out;}else if(sd==='n'){cx=along;cz=z0-out/2;w=26;d=out;}else if(sd==='e'){cx=x1+out/2;cz=along;w=out;d=26;}else{cx=x0-out/2;cz=along;w=out;d=26;}
         const bb=box(cx,cz,w,d);balc.push({...bb,y0:yb,y1:yb+1.5,c:'#d6d0c4'});
-        const rc='#3d3d3d';if(sd==='s'||sd==='n'){const ez=sd==='s'?bb.z1-0.5:bb.z0;balc.push({x0:bb.x0,x1:bb.x1,z0:ez,z1:ez+0.5,y0:yb+1.5,y1:yb+9,c:rc});}else{const ex=sd==='e'?bb.x1-0.5:bb.x0;balc.push({x0:ex,x1:ex+0.5,z0:bb.z0,z1:bb.z1,y0:yb+1.5,y1:yb+9,c:rc});}
+        const rc='#3d3d3d';if(sd==='s'||sd==='n'){const ez=sd==='s'?bb.z1-0.5:bb.z0;balc.push({x0:bb.x0,x1:bb.x1,z0:ez,z1:ez+0.5,y0:yb+1.5,y1:yb+14,c:rc});}else{const ex=sd==='e'?bb.x1-0.5:bb.x0;balc.push({x0:ex,x1:ex+0.5,z0:bb.z0,z1:bb.z1,y0:yb+1.5,y1:yb+14,c:rc});}
         if(H(g.id+f,b,245)<0.5){const CL=['#e74c3c','#3498db','#f1c40f','#ffffff','#e84393','#2ecc71'];for(let c=0;c<3;c++){const cc=CL[(f+b+c)%6];
           if(sd==='s'||sd==='n'){const ez=sd==='s'?bb.z1-0.2:bb.z0-0.3;cloth.push({x0:bb.x0+3+c*7,x1:bb.x0+8+c*7,z0:ez,z1:ez+0.5,y0:yb+3,y1:yb+11,c:cc});}
           else{const ex=sd==='e'?bb.x1-0.2:bb.x0-0.3;cloth.push({x0:ex,x1:ex+0.5,z0:bb.z0+3+c*7,z1:bb.z0+8+c*7,y0:yb+3,y1:yb+11,c:cc});}}}}}}

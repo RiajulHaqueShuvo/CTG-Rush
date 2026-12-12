@@ -26,7 +26,7 @@ function boxesGeometry(boxes,withUV){
   const ROOFUV=[[0.01,0.5],[0.01,0.5],[0.01,0.5],[0.01,0.5]];
   for(const b of boxes){
     const {x0,x1,y0,y1,z0,z1}=b;const c=col(b.c),rc=b.roof?col(b.roof):c;
-    const sx=v=>v/128,sy=v=>v/104;const ao=y0<=0.6?(y1-y0<=40?0.58:0.8):1,cb=ao<1?c.clone().multiplyScalar(ao):c;
+    const sx=v=>v/160,sy=v=>v/(4*FLOOR);const ao=y0<=0.6?(y1-y0<=40?0.58:0.8):1,cb=ao<1?c.clone().multiplyScalar(ao):c;
     const side=(len)=>[[0,sy(y0)],[sx(len),sy(y0)],[sx(len),sy(y1)],[0,sy(y1)]];
     face([x1,y0,z0],[x1,y0,z1],[x1,y1,z1],[x1,y1,z0],1,0,0,[cb,cb,c,c],b.uv?side(z1-z0):ROOFUV);
     face([x0,y0,z1],[x0,y0,z0],[x0,y1,z0],[x0,y1,z1],-1,0,0,[cb,cb,c,c],b.uv?side(z1-z0):ROOFUV);
@@ -133,11 +133,12 @@ function bakeGround(){
 }
 
 // ---------- city: buildings, trees, props, lamps ----------
-const FLOOR=26; // one storey ≈ 3 m (a person is about 20 units tall)
+// real-world scale, measured from the player: a person is 24 units tall = 1.7 m, so 1 m = 14 units (U)
+const U=14,FLOOR=42; // one storey = 3 m
 function buildingHeight(pid,c,tiles){
-  if(pid===P_HOSP)return FLOOR*5;if(pid===P_TERM)return FLOOR*2;if(pid===P_TOWER)return FLOOR*7;if(pid===P_STAD)return 20;
+  if(pid===P_HOSP)return FLOOR*5;if(pid===P_TERM)return FLOOR*2;if(pid===P_TOWER)return FLOOR*7;if(pid===P_STAD)return 8*U;
   if(pid===P_CIRCUIT)return FLOOR*2;if(pid===P_MAZAR)return FLOOR*2;if(pid===P_CAMPUS)return FLOOR*3;if(pid===P_BARRACK)return FLOOR*1.5;
-  if(pid===P_HANGAR)return FLOOR*2.5;if(pid===P_FIRE)return FLOOR*2;if(pid>=10000)return FLOOR*1.1;
+  if(pid===P_HANGAR)return FLOOR*3.2;if(pid===P_FIRE)return FLOOR*2;if(pid>=10000)return FLOOR*1.1;
   if(c===16||c===17)return FLOOR*(10+Math.floor(hash(pid,3,90)*8));
   return FLOOR*(2+Math.floor(hash(pid,4,91)*6));
 }
@@ -166,32 +167,32 @@ function buildCity(scene){
       boxes.push({x0,x1,z0,z1,y0:0,y1:h,c:wall,roof,uv:true});
       const dark=col(color).clone().multiplyScalar(0.62).getStyle(),rim=col(wall).clone().multiplyScalar(0.93).getStyle();
       if(g.id<10000&&h>FLOOR*1.5){
-        boxes.push({x0:x0-1,x1:x1+1,z0:z0-1,z1:z1+1,y0:0,y1:15,c:dark});                              // ground-floor band
-        boxes.push({x0:x0-1,x1:x1+1,z0:z0-1,z1:z1+1,y0:15,y1:16.5,c:rim});                           // ledge over the shops
-        const ph=st===2?2:4.5;
+        boxes.push({x0:x0-1,x1:x1+1,z0:z0-1,z1:z1+1,y0:0,y1:2.5*U,c:dark});                              // ground-floor band
+        boxes.push({x0:x0-1,x1:x1+1,z0:z0-1,z1:z1+1,y0:2.5*U,y1:2.5*U+2,c:rim});                           // ledge over the shops
+        const ph=st===2?3:0.9*U; // roof wall about waist high
         boxes.push({x0,x1,z0,z1:z0+2.5,y0:h,y1:h+ph,c:rim},{x0,x1,z0:z1-2.5,z1,y0:h,y1:h+ph,c:rim},  // roof edge
                    {x0,x1:x0+2.5,z0,z1,y0:h,y1:h+ph,c:rim},{x0:x1-2.5,x1,z0,z1,y0:h,y1:h+ph,c:rim});
         // floor slabs showing on the outside, and corner pillars: breaks up the plain box
         const slab=col(wall).clone().multiplyScalar(st===1?1.06:0.9).getStyle(),pil=col(wall).clone().multiplyScalar(st===2?0.8:0.95).getStyle();
         if(st!==2)for(let f=2;f*FLOOR<h-6;f++)boxes.push({x0:x0-0.9,x1:x1+0.9,z0:z0-0.9,z1:z1+0.9,y0:f*FLOOR-1.2,y1:f*FLOOR+0.4,c:slab});
-        for(const [px,pz] of[[x0,z0],[x1,z0],[x0,z1],[x1,z1]])boxes.push({x0:px-1.4,x1:px+1.4,z0:pz-1.4,z1:pz+1.4,y0:16.5,y1:h+(st===2?0:ph),c:pil});
+        for(const [px,pz] of[[x0,z0],[x1,z0],[x0,z1],[x1,z1]])boxes.push({x0:px-1.4,x1:px+1.4,z0:pz-1.4,z1:pz+1.4,y0:2.5*U+2,y1:h+(st===2?0:ph),c:pil});
         const cx=(x0+x1)/2,cz=(z0+z1)/2,hh=hash(gid,5,92);
         if(st===2){ // office tower: crown band, plant room, antenna
-          boxes.push({x0:x0-1.5,x1:x1+1.5,z0:z0-1.5,z1:z1+1.5,y0:h-7,y1:h,c:'#cfd6dc'},{x0:cx-14,x1:cx+14,z0:cz-12,z1:cz+12,y0:h,y1:h+16,c:'#9aa4ad'},
-            {x0:cx-1,x1:cx+1,z0:cz-1,z1:cz+1,y0:h+16,y1:h+(hh<0.5?60:36),c:'#d0d0d0'});
-          if(hh>0.4)boxes.push({x0:cx-12,x1:cx+12,z0:cz-12,z1:cz+12,y0:h+16,y1:h+17,c:'#2e7d32'});
+          boxes.push({x0:x0-1.5,x1:x1+1.5,z0:z0-1.5,z1:z1+1.5,y0:h-10,y1:h,c:'#cfd6dc'},{x0:cx-14,x1:cx+14,z0:cz-12,z1:cz+12,y0:h,y1:h+2.6*U,c:'#9aa4ad'},
+            {x0:cx-1,x1:cx+1,z0:cz-1,z1:cz+1,y0:h+2.6*U,y1:h+(hh<0.5?7*U:4.5*U),c:'#d0d0d0'});
+          if(hh>0.4)boxes.push({x0:cx-12,x1:cx+12,z0:cz-12,z1:cz+12,y0:h+2.6*U,y1:h+2.6*U+1,c:'#2e7d32'});
         } else {
           // stair room on the roof (with its door), water tanks, AC units, plant pots, a clothes line, a TV aerial
-          const sx=x0+13,sz=z0+13;if(!nar)boxes.push({x0:sx-10,x1:sx+10,z0:sz-9,z1:sz+9,y0:h,y1:h+22,c:rim},{x0:sx-11,x1:sx+11,z0:sz-10,z1:sz+10,y0:h+22,y1:h+24,c:dark},
-            {x0:sx-4,x1:sx+4,z0:sz+9,z1:sz+9.6,y0:h,y1:h+16,c:'#5a3d2b'});
+          const sx=x0+13,sz=z0+13;if(!nar)boxes.push({x0:sx-10,x1:sx+10,z0:sz-9,z1:sz+9,y0:h,y1:h+2.5*U,c:rim},{x0:sx-11,x1:sx+11,z0:sz-10,z1:sz+10,y0:h+2.5*U,y1:h+2.5*U+2,c:dark},
+            {x0:sx-6,x1:sx+6,z0:sz+9,z1:sz+9.6,y0:h,y1:h+2.1*U,c:'#5a3d2b'});
           const tx=x1-12,tz=z1-12;
-          if(hh<0.8)boxes.push({x0:tx-7,x1:tx+7,z0:tz-7,z1:tz+7,y0:h,y1:h+4,c:'#777'},{x0:tx-6,x1:tx+6,z0:tz-6,z1:tz+6,y0:h+4,y1:h+16,c:hh<0.4?'#1d1d1d':'#2c6fbf'},
-            {x0:tx-4,x1:tx+4,z0:tz-4,z1:tz+4,y0:h+16,y1:h+18,c:'#333'});
-          if(hh>0.3){const ax=x0+(x1-x0)*0.55,az=z0+(z1-z0)*0.25;boxes.push({x0:ax-5,x1:ax+5,z0:az-4,z1:az+4,y0:h,y1:h+7,c:'#b9b9b9'});}
-          if(hh>0.25){for(let k=0;k<4;k++){const px=x0+30+k*10;if(px>x1-20)break;boxes.push({x0:px-2.5,x1:px+2.5,z0:z1-7,z1:z1-2.5,y0:h,y1:h+3.5,c:'#a0522d'},{x0:px-3.5,x1:px+3.5,z0:z1-8,z1:z1-1.5,y0:h+3.5,y1:h+8,c:k%2?'#2e7d32':'#43a047'});}}
-          if(hh>0.5&&x1-x0>70){const lz=(z0+z1)/2+8,lx0=x0+36,lx1=x1-24;boxes.push({x0:lx0,x1:lx0+1,z0:lz,z1:lz+1,y0:h,y1:h+14,c:'#555'},{x0:lx1,x1:lx1+1,z0:lz,z1:lz+1,y0:h,y1:h+14,c:'#555'});
-            const CL=['#e74c3c','#3498db','#f1c40f','#ffffff','#e84393'];for(let k=0;k<4;k++){const cx_=lx0+6+k*(lx1-lx0-10)/4;boxes.push({x0:cx_,x1:cx_+6,z0:lz,z1:lz+0.6,y0:h+6,y1:h+13,c:CL[(k+gid)%5]});}}
-          if(hh<0.6&&!nar)boxes.push({x0:sx-0.5,x1:sx+0.5,z0:sz-0.5,z1:sz+0.5,y0:h+24,y1:h+40,c:'#888'},{x0:sx-6,x1:sx+6,z0:sz-0.4,z1:sz+0.4,y0:h+36,y1:h+37,c:'#888'});
+          if(hh<0.8)boxes.push({x0:tx-7,x1:tx+7,z0:tz-7,z1:tz+7,y0:h,y1:h+0.5*U,c:'#777'},{x0:tx-6,x1:tx+6,z0:tz-6,z1:tz+6,y0:h+0.5*U,y1:h+1.7*U,c:hh<0.4?'#1d1d1d':'#2c6fbf'},
+            {x0:tx-4,x1:tx+4,z0:tz-4,z1:tz+4,y0:h+1.7*U,y1:h+1.7*U+2,c:'#333'});
+          if(hh>0.3){const ax=x0+(x1-x0)*0.55,az=z0+(z1-z0)*0.25;boxes.push({x0:ax-6,x1:ax+6,z0:az-5,z1:az+5,y0:h,y1:h+0.7*U,c:'#b9b9b9'});}
+          if(hh>0.25){for(let k=0;k<4;k++){const px=x0+30+k*10;if(px>x1-20)break;boxes.push({x0:px-2.5,x1:px+2.5,z0:z1-7,z1:z1-2.5,y0:h,y1:h+0.45*U,c:'#a0522d'},{x0:px-3.5,x1:px+3.5,z0:z1-8,z1:z1-1.5,y0:h+0.45*U,y1:h+0.9*U,c:k%2?'#2e7d32':'#43a047'});}}
+          if(hh>0.5&&x1-x0>70){const lz=(z0+z1)/2+8,lx0=x0+36,lx1=x1-24;boxes.push({x0:lx0,x1:lx0+1,z0:lz,z1:lz+1,y0:h,y1:h+1.8*U,c:'#555'},{x0:lx1,x1:lx1+1,z0:lz,z1:lz+1,y0:h,y1:h+1.8*U,c:'#555'});
+            const CL=['#e74c3c','#3498db','#f1c40f','#ffffff','#e84393'];for(let k=0;k<4;k++){const cx_=lx0+6+k*(lx1-lx0-10)/4;boxes.push({x0:cx_,x1:cx_+6,z0:lz,z1:lz+0.6,y0:h+0.9*U,y1:h+1.7*U,c:CL[(k+gid)%5]});}}
+          if(hh<0.6&&!nar)boxes.push({x0:sx-0.5,x1:sx+0.5,z0:sz-0.5,z1:sz+0.5,y0:h+2.5*U,y1:h+4*U,c:'#888'},{x0:sx-8,x1:sx+8,z0:sz-0.4,z1:sz+0.4,y0:h+3.8*U,y1:h+3.8*U+1,c:'#888'});
         }
       }}
     else for(const [x,y] of g.tiles)boxes.push({x0:x*T+1,x1:(x+1)*T-1,z0:y*T+1,z1:(y+1)*T-1,y0:0,y1:h,c:wall,roof,uv:true});
@@ -210,13 +211,13 @@ function buildCity(scene){
   const dome=new THREE.Mesh(new THREE.SphereGeometry(40,12,8,0,Math.PI*2,0,Math.PI/2),new THREE.MeshLambertMaterial({color:0x1e8449}));dome.position.set(82*T,FLOOR*2,42*T);dome.castShadow=true;scene.add(dome);
   // props: port containers, market stalls, bridge rails, kiosks
   for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){const t=map[y*MW+x],px=x*T,pz=y*T;
-    if(t===CONT)extra.push({x0:px+2,x1:px+T-2,z0:pz+6,z1:pz+T-6,y0:0,y1:22,c:CONTC[colr[y*MW+x]]});
-    else if(t===STALL)extra.push({x0:px+3,x1:px+T-3,z0:pz+3,z1:pz+T-3,y0:0,y1:12,c:STALLC[colr[y*MW+x]],roof:STALLC[colr[y*MW+x]]});
+    if(t===CONT)extra.push({x0:px+2,x1:px+T-2,z0:pz+6,z1:pz+T-6,y0:0,y1:2.6*U,c:CONTC[colr[y*MW+x]]});
+    else if(t===STALL)extra.push({x0:px+3,x1:px+T-3,z0:pz+3,z1:pz+T-3,y0:0,y1:2.4*U,c:STALLC[colr[y*MW+x]],roof:STALLC[colr[y*MW+x]]});
     else if(t===BRIDGE){const v=isRoadLine(x,RL_X)&&!isRoadLine(y,RL_Y)&&!wideRow(y),isB=(a,b)=>map[b*MW+a]===BRIDGE; // railings on the outer edges only
-      if(v){if(!isB(x-1,y))extra.push({x0:px,x1:px+5,z0:pz,z1:pz+T,y0:0,y1:7,c:'#c9c9c9'});if(!isB(x+1,y))extra.push({x0:px+T-5,x1:px+T,z0:pz,z1:pz+T,y0:0,y1:7,c:'#c9c9c9'});}
-      else{if(!isB(x,y-1))extra.push({x0:px,x1:px+T,z0:pz,z1:pz+5,y0:0,y1:7,c:'#c9c9c9'});if(!isB(x,y+1))extra.push({x0:px,x1:px+T,z0:pz+T-5,z1:pz+T,y0:0,y1:7,c:'#c9c9c9'});}}
+      if(v){if(!isB(x-1,y))extra.push({x0:px,x1:px+5,z0:pz,z1:pz+T,y0:0,y1:1.1*U,c:'#c9c9c9'});if(!isB(x+1,y))extra.push({x0:px+T-5,x1:px+T,z0:pz,z1:pz+T,y0:0,y1:1.1*U,c:'#c9c9c9'});}
+      else{if(!isB(x,y-1))extra.push({x0:px,x1:px+T,z0:pz,z1:pz+5,y0:0,y1:1.1*U,c:'#c9c9c9'});if(!isB(x,y+1))extra.push({x0:px,x1:px+T,z0:pz+T-5,z1:pz+T,y0:0,y1:1.1*U,c:'#c9c9c9'});}}
   }
-  const kiosk=(p,c1,c2)=>{extra.push(B(52,22,36,p.x,0,p.y,c1));extra.push(B(60,4,44,p.x,22,p.y,c2));};
+  const kiosk=(p,c1,c2)=>{extra.push(B(52,3*U,36,p.x,0,p.y,c1));extra.push(B(60,5,44,p.x,3*U,p.y,c2));};
   for(const f of FUEL)kiosk(f,'#eeeeee','#c62828');for(const m of MECH)kiosk(m,'#37474f','#ffd23f');kiosk(MODSHOP,'#6a1b9a','#ffd23f');
   if(FISH_MKT)kiosk({x:FISH_MKT.sx,y:FISH_MKT.sy},'#ffffff','#1565c0');
   for(const h of HOUSES){extra.push(B(40,26,40,h.x,0,h.y-40,'#e0c2a2'));extra.push(B(46,6,46,h.x,26,h.y-40,'#a9432c'));}
@@ -228,14 +229,14 @@ function buildCity(scene){
   const pm=new THREE.Mesh(boxesGeometry(extra,false),new THREE.MeshLambertMaterial({vertexColors:true}));pm.castShadow=true;pm.receiveShadow=true;scene.add(pm);
   // billboards on the street corners (they also light the corner at night); posters come from ads/ads.json
   buildBillboards(scene);
-  const gp=new Float32Array(R3.lamps.length*3);R3.lamps.forEach(([x,z],k)=>{gp[k*3]=x;gp[k*3+1]=50;gp[k*3+2]=z;});
+  const gp=new Float32Array(R3.lamps.length*3);R3.lamps.forEach(([x,z],k)=>{gp[k*3]=x;gp[k*3+1]=BB.Y-4;gp[k*3+2]=z;});
   const gg=new THREE.BufferGeometry();gg.setAttribute('position',new THREE.BufferAttribute(gp,3));
   R3.glowMat=new THREE.PointsMaterial({size:110,map:glowTexture(),color:0xffc070,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending});
   scene.add(new THREE.Points(gg,R3.glowMat));
   // trees: two instanced meshes (trunks, leaves)
   const treeTiles=[];for(let y=0;y<MH;y++)for(let x=0;x<MW;x++)if(map[y*MW+x]===TREE)treeTiles.push([x,y]);
-  const trunk=new THREE.InstancedMesh(new THREE.CylinderGeometry(2.5,3.5,16,5).translate(0,8,0),new THREE.MeshLambertMaterial({color:0x6d4c2a}),treeTiles.length);
-  const leaf=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(17,0).translate(0,26,0),new THREE.MeshLambertMaterial({color:0xffffff}),treeTiles.length);
+  const trunk=new THREE.InstancedMesh(new THREE.CylinderGeometry(3.2,4.6,2.4*U,6).translate(0,1.2*U,0),new THREE.MeshLambertMaterial({color:0x6d4c2a}),treeTiles.length);
+  const leaf=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(2.1*U,0).translate(0,4.2*U,0),new THREE.MeshLambertMaterial({color:0xffffff}),treeTiles.length);
   const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),sc=new V3(),ps=new V3(),tc=new THREE.Color();
   treeTiles.forEach(([x,y],k)=>{const h=hash(x,y,12),s=0.8+h*0.6;ps.set((x+.5)*T+(h-.5)*12,0,(y+.5)*T+(hash(x,y,13)-.5)*12);q.setFromAxisAngle(new V3(0,1,0),h*6);sc.set(s,s*(0.9+h*0.4),s);m4.compose(ps,q,sc);
     trunk.setMatrixAt(k,m4);leaf.setMatrixAt(k,m4);tc.set(h<.33?0x2e6b2a:h<.66?0x3a7d32:0x2a6230);leaf.setColorAt(k,tc);});
@@ -379,21 +380,26 @@ function vehicleGeometry(v,rider){
   return boxesGeometry(vehicleBoxes(v,rider),false);
 }
 R3.lib={B,boxesGeometry,get buildingHeight(){return buildingHeight;},bLots,FLOOR};
+const VSC={car:[1.55,1.12,1.25],police:[1.55,1.12,1.25],ambulance:[1.66,1.5,1.35],cng:[1.16,1.06,1],bus:[2,1.72,1.46],truck:[1.7,1.65,1.42],firetruck:[1.8,1.85,1.46],
+  boat:[2.2,1.6,2],plane:[2.5,2.5,2.6],jet:[3,2.8,2],heli:[2.6,2.4,2],tank:[1.96,1.6,1.6]};
+R3.VSC=VSC;
 function vehicleObject(v){
   const rider=(v.type==='bike'||v.type==='rickshaw')&&!v.wreck&&(v.ai!=='parked'||v===player.car)?(v===player.car?(player.shirt||'#ff7a1a'):v.rider):null;
   const key=v.type+'|'+v.color+'|'+(v.wreck?1:0)+'|'+(rider||'');
   if(v._k3===key&&v._o3)return v._o3;
-  let geo=geoCache.get(key);if(!geo){geo=vehicleGeometry(v,rider);geoCache.set(key,geo);}
+  const S=VSC[v.type]||[1,1,1],mv=Object.assign({},v,{w:v.w/S[0],h:v.h/S[2]}); // model at its old size
+  let geo=geoCache.get(key);if(!geo){geo=vehicleGeometry(mv,rider);geoCache.set(key,geo);}
   let o=v._o3;
-  if(!o){o=new THREE.Group();const m=new THREE.Mesh(geo,R3.vmat);m.castShadow=true;o.add(m);o.userData.body=m;
-    if(v.type==='police'){const a=new THREE.Mesh(R3.unit,R3.flashA),b=new THREE.Mesh(R3.unit,R3.flashB);a.scale.set(5,3,7);b.scale.set(5,3,7);a.position.set(-2,21,4);b.position.set(-2,21,-4);o.add(a,b);o.userData.bar=[a,b];}
-    if(v.type==='heli'){const r=new THREE.Mesh(R3.unit,R3.rotorMat);r.scale.set(64,1,3);r.position.y=17;const r2=r.clone();r2.rotation.y=Math.PI/2;const rot=new THREE.Group();rot.add(r,r2);rot.position.x=2;o.add(rot);o.userData.rotor=rot;}
-    if(!FLYERS.has(v.type)&&v.type!=='boat'&&v.type!=='rickshaw'&&v.type!=='tank'){const cone=new THREE.Mesh(R3.beamGeo,R3.beamMat);cone.position.set(v.w/2,7,0);cone.scale.set(1,1,1);o.add(cone);o.userData.beam=cone;}
+  if(!o){o=new THREE.Group();const inner=new THREE.Group();inner.scale.set(S[0],S[1],S[2]);o.add(inner);o.userData.inner=inner;
+    const m=new THREE.Mesh(geo,R3.vmat);m.castShadow=true;inner.add(m);o.userData.body=m;
+    if(v.type==='police'){const a=new THREE.Mesh(R3.unit,R3.flashA),b=new THREE.Mesh(R3.unit,R3.flashB);a.scale.set(5,3,7);b.scale.set(5,3,7);a.position.set(-2,21,4);b.position.set(-2,21,-4);inner.add(a,b);o.userData.bar=[a,b];}
+    if(v.type==='heli'){const r=new THREE.Mesh(R3.unit,R3.rotorMat);r.scale.set(64,1,3);r.position.y=17;const r2=r.clone();r2.rotation.y=Math.PI/2;const rot=new THREE.Group();rot.add(r,r2);rot.position.x=2;inner.add(rot);o.userData.rotor=rot;}
+    if(!FLYERS.has(v.type)&&v.type!=='boat'&&v.type!=='rickshaw'&&v.type!=='tank'){const cone=new THREE.Mesh(R3.beamGeo,R3.beamMat);cone.position.set(v.w/2,7*S[1],0);cone.scale.set(1,1,1);o.add(cone);o.userData.beam=cone;}
     if(!FLYERS.has(v.type)&&v.type!=='boat'){const b=new THREE.Mesh(new THREE.PlaneGeometry(v.w*1.25,v.h*1.6).rotateX(-Math.PI/2),R3.blobMat);b.position.y=0.6;b.renderOrder=-1;o.add(b);o.userData.blob=b;}
     if(!FLYERS.has(v.type)&&v.type!=='boat'&&v.type!=='rickshaw'){const hw=v.h*0.32,fx=v.w/2+1.5,gg=new THREE.BufferGeometry();
-      gg.setAttribute('position',new THREE.Float32BufferAttribute([fx,8,-hw,fx,8,hw,-fx,9,-hw,-fx,9,hw],3));gg.setAttribute('color',new THREE.Float32BufferAttribute([1,0.92,0.7,1,0.92,0.7,1,0.12,0.08,1,0.12,0.08],3));
+      gg.setAttribute('position',new THREE.Float32BufferAttribute([fx,8*S[1],-hw,fx,8*S[1],hw,-fx,9*S[1],-hw,-fx,9*S[1],hw],3));gg.setAttribute('color',new THREE.Float32BufferAttribute([1,0.92,0.7,1,0.92,0.7,1,0.12,0.08,1,0.12,0.08],3));
       const pts=new THREE.Points(gg,R3.vglowMat);pts.frustumCulled=false;o.add(pts);}
-    if(R3.decorateVehicle)try{R3.decorateVehicle(v,o);}catch(e){console.warn(e);}
+    if(R3.decorateVehicle)try{R3.decorateVehicle(mv,inner);}catch(e){console.warn(e);}
     R3.scene.add(o);v._o3=o;}
   else o.userData.body.geometry=geo;
   v._k3=key;return o;
@@ -421,7 +427,7 @@ function blobTexture(){const c=document.createElement('canvas');c.width=c.height
 R3.useVehicleMat=function(q){R3.vmat=q===0?R3.vmatLo:R3.vmatHi;for(const v of vehicles)if(v._o3&&v._o3.userData.body)v._o3.userData.body.material=R3.vmat;};
 
 // ---------- billboards: a pole, a framed board with a poster on both sides, a catwalk and three lamps ----------
-const BB={W:58,H:26,Y:54}; // board size and the height of its bottom edge
+const BB={W:92,H:41,Y:86}; // board size and the height of its bottom edge
 function billboardGeo(){const {W,H,Y}=BB,G='#3a3d40',D='#26282b',S='#8a8f94',parts=[];
   parts.push(paintGeo(new THREE.CylinderGeometry(2.2,2.8,Y,10).translate(0,Y/2,0),G));            // round pole
   parts.push(paintGeo(new THREE.CylinderGeometry(4.5,5,1.6,10).translate(0,0.8,0),'#6b6f73'));     // footing
@@ -607,8 +613,8 @@ R3.camYaw=()=>camYaw;R3.lookBy=d=>{camYaw+=d;lookT=90;};
 function updateCamera(){
   const me=player.car||player;const a=player.car?me.a:player.a;
   const flying=player.car&&player.car.alt>0;
-  let dist=player.car?(['bus','truck','firetruck'].includes(me.type)?170:me.type==='bike'||me.type==='rickshaw'?96:116):92;
-  if(flying)dist=me.type==='heli'?240:360;dist*=R3.zoom;
+  let dist=player.car?(['bus','truck','firetruck'].includes(me.type)?240:me.type==='bike'||me.type==='rickshaw'?96:me.type==='cng'?116:140):92;
+  if(flying)dist=me.type==='heli'?320:440;dist*=R3.zoom;
   if(VH<520&&!flying)dist*=1.25; // small phone screens: sit a little further back so the road ahead is visible
   if(player.car&&!flying)dist*=1+0.16*clamp(Math.abs(me.speed)/Math.max(1,me.max||6),0,1);
   const ty=(me.alt||0)*(ALT[me.type]||0);

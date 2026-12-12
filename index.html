@@ -196,7 +196,7 @@ const peninsula=(x,y)=>y>38&&x>riverX(y)&&x<riverEX(y);
 const PIERS=[[11,18,7,8],[11,19,12,13],[12,20,17,18]];
 // Shah Amanat International Airport on the west coast; runway runs along the shore
 const AIR={x0:24,x1:35,y0:30,y1:42};
-const RWY={a:[26.6,41.4],b:[29.6,30.8],w:1.4};
+const RWY={a:[26.6,41.4],b:[29.6,30.8],w:2.4}; // runway about 8 m wide
 const TERM={x0:32,x1:34,y0:34,y1:37},TOWER={x:31,y:39};
 // diagonal roads (smooth, drawn on top); na/nb are the road-grid intersections they join
 const DROADS=[{n:'HATHAZARI ROAD',a:[77,37],b:[107,57],na:[7,3],nb:[10,5]}];
@@ -455,21 +455,22 @@ const ITEMS=['a basket of shutki (dried fish)','a pot of mezban beef','a box of 
 const PASSENGERS=['A student','A businessman','A tourist','A garments worker','An auntie with shopping','A cricket fan','A sailor from the port'];
 
 // ================= Entities =================
+// vehicle sizes are real-world: 1 m = 14 units (the player is 24 units = 1.7 m). w = length, h = width
 const VT={
-  car:{w:40,h:20,max:5.8,acc:0.13,colors:['#c0392b','#2c3e50','#f1c40f','#ecf0f1','#2980b9','#7f8c8d','#16a085','#8e44ad']},
-  ambulance:{w:44,h:20,max:6.2,acc:0.14,colors:['#ffffff']},
-  cng:{w:32,h:18,max:4.4,acc:0.11,colors:['#1f8f3a']},
-  bus:{w:74,h:24,max:3.8,acc:0.06,colors:['#d35400','#c0392b','#2471a3','#1e8449','#b7950b']},
-  truck:{w:62,h:24,max:4.0,acc:0.065,colors:['#b9770e','#5d6d7e','#943126']},
-  police:{w:42,h:20,max:6.4,acc:0.16,colors:['#f4f6f7']},
+  car:{w:62,h:25,max:5.8,acc:0.13,colors:['#c0392b','#2c3e50','#f1c40f','#ecf0f1','#2980b9','#7f8c8d','#16a085','#8e44ad']},
+  ambulance:{w:73,h:27,max:6.2,acc:0.14,colors:['#ffffff']},
+  cng:{w:37,h:18,max:4.4,acc:0.11,colors:['#1f8f3a']},
+  bus:{w:148,h:35,max:3.8,acc:0.06,colors:['#d35400','#c0392b','#2471a3','#1e8449','#b7950b']},
+  truck:{w:105,h:34,max:4.0,acc:0.065,colors:['#b9770e','#5d6d7e','#943126']},
+  police:{w:65,h:25,max:6.4,acc:0.16,colors:['#f4f6f7']},
   bike:{w:26,h:10,max:6.4,acc:0.16,colors:['#c0392b','#111','#2471a3','#e67e22','#7f8c8d']},
   rickshaw:{w:30,h:16,max:2.6,acc:0.055,colors:['#c0392b','#2980b9','#8e44ad','#d35400','#16a085','#e84393']},
-  boat:{w:40,h:16,max:7,acc:0.11,colors:['#e67e22','#c0392b','#2471a3']},
-  plane:{w:60,h:16,max:9,acc:.12,colors:['#f2f2f2']},
-  tank:{w:50,h:30,max:3,acc:0.055,hp:400,colors:['#4b5d33']},
-  heli:{w:44,h:14,max:7.5,acc:.15,hp:150,colors:['#556b2f']},
-  jet:{w:56,h:14,max:10,acc:.2,hp:150,colors:['#7c8a96']},
-  firetruck:{w:66,h:24,max:5.4,acc:0.1,hp:180,colors:['#d32f2f']},
+  boat:{w:88,h:32,max:7,acc:0.11,colors:['#e67e22','#c0392b','#2471a3']},
+  plane:{w:150,h:42,max:9,acc:.12,colors:['#f2f2f2']},
+  tank:{w:98,h:48,max:3,acc:0.055,hp:400,colors:['#4b5d33']},
+  heli:{w:114,h:28,max:7.5,acc:.15,hp:150,colors:['#556b2f']},
+  jet:{w:168,h:28,max:10,acc:.2,hp:150,colors:['#7c8a96']},
+  firetruck:{w:119,h:35,max:5.4,acc:0.1,hp:180,colors:['#d32f2f']},
 };
 const VNAME={ambulance:'Ambulance',car:'Car',cng:'CNG Auto-rickshaw',bus:'Bus',truck:'Truck',police:'Police Car',bike:'Motorbike',rickshaw:'Rickshaw',boat:'Speedboat',plane:'Plane',tank:'Army Tank',heli:'Helicopter',jet:'Fighter Jet',firetruck:'Fire Truck'};
 const FLYERS=new Set(['plane','jet','heli']);
