@@ -29,3 +29,4 @@ These scripts open the game in headless Google Chrome, run JavaScript inside it 
 | `aiprop.mjs PROF` | Runs AI traffic and counts how often an AI vehicle overlaps a solid prop or building. | `hit` very small (about 12 in 24000) |
 | `flyt.mjs PROF` | Drives a car, bus and truck up and over the CDA Avenue flyover; counts AI cars using it. | maxH 80, tilt about 13°, end at the far junction |
 | `feat.mjs PROF` | Jump height, sprint stamina, swim splash (droplets, no smoke), students boarding at Sholoshahar, crowd after a CNG crash. | jumpMax about 18-23, drops > 0, smoke 0, mob true |
+| `overlap.mjs PROF` | Runs AI traffic for 6000 frames and counts AI cars overlapping each other (and why: turning, at a crossing, forced through). Also average speed per type. | `pairs` below 10 (was 187 before the fix) |
