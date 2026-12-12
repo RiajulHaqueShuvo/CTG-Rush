@@ -367,3 +367,4 @@ perf timings are noisy; run each 2 times and compare with the pushed version on 
   - Buildings: colony houses are one proper 2-4 storey building per tile (balconies, sunshades, plinth, parapet, stair room); fewer thin split lots, balconies on city buildings.
   - On foot: sprint with stamina, jump. Angry crowd after rickshaw/CNG crashes. Sholoshahar station with food carts and students who board the shuttle.
   - Night lights (pole lamps, shop tube lights, light pools, 4 real lights near you); sound stops when the tab is in the background; water splashes instead of smoke.
+- 2026-12-12 (4th): safety net `sanePositions()` (end of `update()`): a vehicle or the player with a NaN position is put back to its last good spot, and `deckY` ignores NaN (a rare NaN froze the game during a police chase). New 38 s intro reel `CTG-Rush-Intro-Reel.mp4` (made with `tools/reel/director2.js`).

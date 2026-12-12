@@ -222,7 +222,7 @@ function buildBridges(){BRID=new Int16Array(MW*MH).fill(-1);BRIDGES=[];
     b.H=Math.min(DECK_H,Math.tan(10/57.3)*b.R/1.5);  // never steeper than about 10 degrees; a short bridge stays lower (boats can't pass under it)
     BRIDGES.push(b);}}
 function deckAt(b,px){const u=clamp(Math.min((px-b.S0)/(b.Rw||b.R),(b.S1-px)/(b.Re||b.R)),0,1);return (b.H||DECK_H)*u*u*(3-2*u);}
-function deckY(px,py){if(!BRID)return 0;const tx=Math.floor(px/T),ty=Math.floor(py/T);if(tx<0||ty<0||tx>=MW||ty>=MH)return 0;const id=BRID[ty*MW+tx];return id<0?0:deckAt(BRIDGES[id],px);}
+function deckY(px,py){if(!BRID||!(px>=0&&py>=0))return 0;const tx=Math.floor(px/T),ty=Math.floor(py/T);if(tx<0||ty<0||tx>=MW||ty>=MH)return 0;const id=BRID[ty*MW+tx];return id<0?0:deckAt(BRIDGES[id],px);}
 // a vehicle on a ramp rests on its front and rear axles: height = their average, tilt = the slope between them
 // (long buses and trucks no longer dig their nose into the ramp or float over the top)
 // ---------- CDA Avenue flyover: a 2-lane road deck over the two middle lanes (cols 46-47), metro line above it ----------
@@ -245,6 +245,11 @@ function updateFlyCar(v){if(v.type==='boat'||v.alt>0){v.fly=false;return false;}
   if(flyH(v.x,v.y)>3){const sd=v.x<FLY.x?-1:1,d=Math.abs(v.x-FLY.x),hi=FLY.hw+2-v.h/2-1,lo=4.5+v.h/2+1; // railing outside, median barrier (and metro pillars) inside
     if(d>hi||d<lo){v.x=FLY.x+sd*clamp(d,lo,hi);const imp=Math.abs(v.speed*Math.sin(v.a));if(imp>2){damage(v,imp*1.5);if(v===player.car){shake=6;thud();}}v.speed*=0.9;}return true;}
   return false;}
+// safety net: a vehicle or the player that ever gets a NaN/Infinity position is put back where it last was fine (prevents a frozen game)
+let saneWarned=false;
+function sanePositions(){const fix=(o,k)=>{if(isFinite(o.x)&&isFinite(o.y)&&isFinite(o.a)&&isFinite(o.speed||0)){o._g=[o.x,o.y,o.a];return;}
+    if(!saneWarned){saneWarned=true;console.warn('bad position fixed',k,o.type,o.ai,o.x,o.y,o.a,o.speed);}const g=o._g||[player.x||T*60,player.y||T*30,0];o.x=g[0];o.y=g[1];o.a=g[2];o.speed=0;if('vx' in o){o.vx=0;o.vy=0;}};
+  for(const v of vehicles)fix(v,'veh');fix(player,'player');}
 // level crossing gates (রেলগেট): down while the train is near; cars on the road wait behind the boom
 const GATE_N=()=>RAIL_ROW*T-14,GATE_S=()=>(RAIL_ROW+1)*T+14;
 function railGateDown(px){return typeof train!=='undefined'&&Math.abs(train.pos-px)<TRAIN_LEN/2+320&&(train.speed>0.2||train.stopT<90);}
@@ -2498,6 +2503,7 @@ function update(){
   else if(player.train){player.x=train.pos;player.y=RAIL_CY;player.a=train.dir>0?0:Math.PI;}
   else if(!overlay)updateOnFoot();
   updatePeds();updateMob();updateStation();
+  sanePositions();
   managePolice();
   // jobs & mission
   const me=pc||player;const slow=pc&&Math.abs(pc.speed)<1.5;
