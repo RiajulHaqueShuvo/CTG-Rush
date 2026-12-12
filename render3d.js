@@ -217,12 +217,11 @@ function buildCity(scene){
   // placed on the footpath corner just past the road (wide main roads are twice as wide), never on the road or in water
   R3.lamps=[];for(const [i,j] of NODES){const p=nodePos(i,j),hx=crossHalf('h',i,j)+20,hz=crossHalf('v',i,j)+20;
     for(const [ox,oy] of[[-1,-1],[1,1]]){const x=p.x+ox*hx,z=p.y+oy*hz,t=tileAtP(x,z);if(t===ROAD||t===DROAD||t===BRIDGE||t===WATER||t===RAIL||t===BLD)continue;
-      R3.lamps.push([x,z]);extra.push(B(3,40,3,x,0,z,'#555'));}}
+      R3.lamps.push([x,z,-ox,-oy]);}}
   const pm=new THREE.Mesh(boxesGeometry(extra,false),new THREE.MeshLambertMaterial({vertexColors:true}));pm.castShadow=true;pm.receiveShadow=true;scene.add(pm);
-  // lamp heads + night glow
-  const heads=R3.lamps.map(([x,z])=>B(8,4,8,x,40,z,'#ffffff'));
-  R3.lampMat=new THREE.MeshBasicMaterial({color:0x777766});scene.add(new THREE.Mesh(boxesGeometry(heads,false),R3.lampMat));
-  const gp=new Float32Array(R3.lamps.length*3);R3.lamps.forEach(([x,z],k)=>{gp[k*3]=x;gp[k*3+1]=42;gp[k*3+2]=z;});
+  // billboards on the street corners (they also light the corner at night); posters come from ads/ads.json
+  buildBillboards(scene);
+  const gp=new Float32Array(R3.lamps.length*3);R3.lamps.forEach(([x,z],k)=>{gp[k*3]=x;gp[k*3+1]=50;gp[k*3+2]=z;});
   const gg=new THREE.BufferGeometry();gg.setAttribute('position',new THREE.BufferAttribute(gp,3));
   R3.glowMat=new THREE.PointsMaterial({size:110,map:glowTexture(),color:0xffc070,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending});
   scene.add(new THREE.Points(gg,R3.glowMat));
@@ -414,6 +413,59 @@ function blobTexture(){const c=document.createElement('canvas');c.width=c.height
   const gr=g.createRadialGradient(32,32,4,32,32,32);gr.addColorStop(0,'rgba(0,0,0,0.75)');gr.addColorStop(0.55,'rgba(0,0,0,0.45)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c);}
 R3.useVehicleMat=function(q){R3.vmat=q===0?R3.vmatLo:R3.vmatHi;for(const v of vehicles)if(v._o3&&v._o3.userData.body)v._o3.userData.body.material=R3.vmat;};
 
+// ---------- billboards: a pole, a framed board with a poster on both sides, a catwalk and three lamps ----------
+const BB={W:58,H:26,Y:54}; // board size and the height of its bottom edge
+function billboardGeo(){const {W,H,Y}=BB,G='#3a3d40',D='#26282b',S='#8a8f94',parts=[];
+  parts.push(paintGeo(new THREE.CylinderGeometry(2.2,2.8,Y,10).translate(0,Y/2,0),G));            // round pole
+  parts.push(paintGeo(new THREE.CylinderGeometry(4.5,5,1.6,10).translate(0,0.8,0),'#6b6f73'));     // footing
+  const b=[B(W+2,H+2,3.2,0,Y-1,0,D),                                                                // frame behind the posters
+    B(4,3,4,0,Y-4,0,G),B(W*0.7,1.6,2,0,Y-3,0,G),                                                     // head of the pole + cross beam
+    B(W+6,0.8,9,0,Y-4.5,0,S)];                                                                       // catwalk
+  for(let k=0;k<4;k++)b.push(B(W-4,0.6,3.6,0,Y-3.2+k*0.75,0,'#4a4e52'));                            // louvres under the board
+  for(const x of[-W/2-2,-W/4,0,W/4,W/2+2])for(const s_ of[-1,1])b.push(B(0.6,2.6,0.6,x,Y-4.5,s_*4.3,S)); // catwalk railing posts
+  for(const s_ of[-1,1])b.push(B(W+6,0.5,0.5,0,Y-2,s_*4.3,S));
+  for(let y=3;y<Y-5;y+=3)b.push(B(0.4,0.4,3.2,2.9,y,0,'#9aa0a6'));                                  // ladder rungs
+  b.push(B(0.4,Y-6,0.4,2.9,0,-1.4,'#9aa0a6'),B(0.4,Y-6,0.4,2.9,0,1.4,'#9aa0a6'));
+  for(const x of[-W/3,0,W/3])for(const s_ of[-1,1])b.push(B(0.8,0.8,5,x,Y-4,s_*5.5,G),B(3.6,1.6,2.4,x,Y-3.6,s_*8,'#d9d9d9')); // lamp arms + lamps
+  parts.push(boxesFlat(b));return mergeGeos(parts);}
+function defaultPosters(){ // our own placeholder posters until real ones are added in ads/ads.json
+  const mk=(bg,fg,big,small,tag)=>{const c=document.createElement('canvas');c.width=1024;c.height=460;const g=c.getContext('2d');
+    const gr=g.createLinearGradient(0,0,1024,460);gr.addColorStop(0,bg[0]);gr.addColorStop(1,bg[1]);g.fillStyle=gr;g.fillRect(0,0,1024,460);
+    g.fillStyle=fg;g.textAlign='center';g.font='bold 92px "Nirmala UI","Noto Sans Bengali",sans-serif';g.fillText(big,512,200);
+    g.font='bold 46px "Nirmala UI","Noto Sans Bengali",sans-serif';g.fillText(small,512,290);
+    if(tag){g.fillStyle='rgba(0,0,0,.25)';g.fillRect(0,370,1024,90);g.fillStyle='#fff';g.font='bold 40px sans-serif';g.fillText(tag,512,428);}
+    return c;};
+  return[mk(['#f39c12','#e74c3c'],'#ffffff','আপনার বিজ্ঞাপন এখানে','YOUR BRAND ON THIS BILLBOARD','ads@ctg-rush · advertise here'),
+    mk(['#0b3d2e','#1e8449'],'#f1c40f','CTG RUSH','চট্টগ্রামের রাস্তায় নিজের গাড়ি চালাও','PLAY FREE IN YOUR BROWSER'),
+    mk(['#1f3a93','#2e86c1'],'#ffffff','ধীরে চালান','জীবন বাঁচান · Drive slow, save lives','লাল বাতিতে থামুন'),
+    mk(['#6c3483','#e84393'],'#ffffff','পতেঙ্গা সৈকত','Patenga Sea Beach · সূর্যাস্ত দেখুন','VISIT CHATTOGRAM')];
+}
+function buildBillboards(scene){
+  const geo=billboardGeo(),list=R3.lamps,mats=[];R3.adMats=mats;R3.billboards=[];
+  const frames=[],posterMs=[];const M_=new THREE.Matrix4(),R_=new THREE.Matrix4();
+  list.forEach(([x,z,fx,fz],k)=>{const a=Math.atan2(fx,fz);M_.makeRotationY(a).setPosition(x,0,z);frames.push(M_.clone());R3.billboards.push({x,z,a});
+    if(R3.obst){const b={x0:x-3,y0:z-3,x1:x+3,y1:z+3},key=Math.floor(z/T)*MW+Math.floor(x/T);let l=R3.obst.get(key);if(!l)R3.obst.set(key,l=[]);l.push(b);}}); // you bump into the pole
+  const frame=new THREE.InstancedMesh(geo,new THREE.MeshLambertMaterial({vertexColors:true}),frames.length);
+  frames.forEach((m,k)=>frame.setMatrixAt(k,m));frame.castShadow=true;scene.add(frame);
+  // posters: one instanced mesh per poster picture, two faces per board
+  const plane=new THREE.PlaneGeometry(BB.W-1,BB.H-1);
+  const makeSet=(canvasOrNull)=>{const t=canvasOrNull?new THREE.CanvasTexture(canvasOrNull):new THREE.Texture();t.anisotropy=4;
+    const m=new THREE.MeshLambertMaterial({map:t,emissive:0xffffff,emissiveMap:t,emissiveIntensity:0});mats.push(m);return m;};
+  const place=(meshMats)=>{ // spread the posters over the boards
+    if(R3.posterMeshes)for(const pm of R3.posterMeshes){scene.remove(pm);}
+    R3.posterMeshes=[];const n=meshMats.length;
+    meshMats.forEach((mat,pi)=>{const idx=frames.map((_,k)=>k).filter(k=>k%n===pi);const im=new THREE.InstancedMesh(plane,mat,idx.length*2);
+      idx.forEach((k,j)=>{for(const s_ of[1,-1]){const m=frames[k].clone().multiply(new THREE.Matrix4().makeTranslation(0,BB.Y+BB.H/2,s_*1.7)).multiply(R_.makeRotationY(s_>0?0:Math.PI));im.setMatrixAt(j*2+(s_>0?0:1),m);}});
+      im.instanceMatrix.needsUpdate=true;scene.add(im);R3.posterMeshes.push(im);});};
+  const dc=defaultPosters(),defaults=dc.map(c=>makeSet(c));place(defaults);
+  // real posters: ads/ads.json -> {"posters":[{"image":"ads/my-poster.jpg","name":"Shop name"}]}
+  fetch('ads/ads.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(cfg=>{const list=(cfg&&cfg.posters||[]).filter(p=>p&&p.image);if(!list.length)return;
+    const loader=new THREE.TextureLoader();mats.length=0;const ms=list.map((p,pi)=>{const m=new THREE.MeshLambertMaterial({color:0xffffff,emissive:0xffffff,emissiveIntensity:0});mats.push(m);
+      const use=t=>{t.anisotropy=4;m.map=t;m.emissiveMap=t;m.needsUpdate=true;};
+      loader.load(p.image,use,undefined,()=>{console.warn('poster not found: '+p.image);use(new THREE.CanvasTexture(dc[pi%dc.length]));});return m;}); // wrong file name: show a built-in poster
+    place(ms);}).catch(()=>{});
+}
+
 // ---------- photo detail (Poly Haven CC0 photos, made grey): grain on roads, footpaths, grass and walls ----------
 R3.detail={str:{value:1}};
 function detailTex(name){const grey=new THREE.DataTexture(new Uint8Array([128,128,128,255]),1,1);grey.needsUpdate=true;const u={value:grey};
@@ -579,21 +631,24 @@ function updateCamera(){
 }
 function lighting(){
   const dk=darkness(),h=gameMin/60,rain=weather.rain;
+  // season from Settings: winter = cool misty air (thicker in the morning), summer = strong warm sun and a deep blue sky; eased so changes are smooth
+  const ssn=typeof SETTINGS!=='undefined'?SETTINGS.season:'auto';R3.wi=(R3.wi||0)+((ssn==='winter'?1:0)-(R3.wi||0))*0.02;R3.su=(R3.su||0)+((ssn==='summer'?1:0)-(R3.su||0))*0.02;
+  const wi=R3.wi,su=R3.su,mist=wi*(h>=5&&h<11?1:0.85);
   const dusk=(h>=17&&h<20)?Math.sin((h-17)/3*Math.PI):(h>=5&&h<7.5)?Math.sin((h-5)/2.5*Math.PI):0;
   const day=col('#9fd3f0'),night=col('#0b1230'),orange=col('#f0a060'),grey=col('#7b8a99');
-  tmpC.copy(day).lerp(night,dk).lerp(orange,dusk*0.45*(1-dk)).lerp(grey,rain*0.5*(1-dk));
+  tmpC.copy(day).lerp(night,dk).lerp(orange,dusk*0.45*(1-dk)).lerp(grey,rain*0.5*(1-dk)).lerp(col('#d3d8dc'),mist*0.7*(1-dk)).lerp(col('#5a6070'),mist*0.35*dk).lerp(col('#8ec9f2'),su*0.4*(1-dk));
   R3.renderer.setClearColor(tmpC);
-  {const topC=col('#3f86d6').clone().lerp(col('#03061a'),dk).lerp(col('#7a5ab0'),dusk*0.35*(1-dk)).lerp(col('#5d6b78'),rain*0.6*(1-dk));
+  {const topC=col('#3f86d6').clone().lerp(col('#03061a'),dk).lerp(col('#7a5ab0'),dusk*0.35*(1-dk)).lerp(col('#5d6b78'),rain*0.6*(1-dk)).lerp(col('#a9b8c4'),wi*0.7*(1-dk)).lerp(col('#1f6fd1'),su*0.5*(1-dk));
     R3.skyMat.uniforms.top.value.copy(topC);R3.skyMat.uniforms.bottom.value.copy(tmpC);
     const cp=R3.cam.position;R3.sky.position.copy(cp);
     const sa=((gameMin/60-6)/12)*Math.PI;R3.sunSpr.position.set(cp.x+Math.cos(sa)*3600,cp.y+Math.sin(sa)*2600+200,cp.z-1800);R3.sunSpr.visible=dk<0.9&&Math.sin(sa)>-0.1;
     R3.sunSpr.material.color.set(dusk>0.3?0xffa860:0xfff2c0);R3.sunSpr.material.opacity=(1-rain*0.8);
     R3.moonSpr.position.set(cp.x-2600,cp.y+2000,cp.z-2200);R3.moonSpr.visible=dk>0.3;R3.moonSpr.material.opacity=dk*(1-rain*0.7);
-    for(const c of R3.clouds){c.position.x+=0.35;if(c.position.x>MW*T*1.3)c.position.x=-MW*T*0.3;c.material.opacity=(0.85-dk*0.65)*(1+rain*0.3);c.material.color.copy(col('#ffffff')).lerp(col('#6b7785'),rain*0.7).lerp(col('#262c3a'),dk);}
-    R3.waterTex.offset.x+=0.0009;R3.waterTex.offset.y+=0.0005;R3.waterMat.color.copy(col('#1f5f86')).lerp(col('#0a1a2e'),dk*0.8);R3.waterMat.specular.copy(col('#9fd0ee')).multiplyScalar(1-dk*0.7);}R3.scene.fog.color.copy(tmpC);R3.scene.fog.near=(900-rain*400)*R3.fogScale;R3.scene.fog.far=(3200-rain*1400)*R3.fogScale;
-  R3.hemi.intensity=0.78-0.55*dk-0.2*rain;R3.sun.intensity=Math.max(0.08,0.85-0.75*dk-0.4*rain);
-  R3.sun.color.set(dk>0.6?0x8fa4ff:dusk>0.3?0xffb070:0xfff1d6);
-  R3.bmats.forEach((m,i)=>m.emissiveIntensity=(i===2?0.6:0.9)*dk);R3.glowMat.opacity=0.9*dk;R3.vglowMat.opacity=0.95*Math.max(0,dk-0.15)/0.85;R3.vmatHi.envMapIntensity=0.45*(1-0.85*dk);if(R3.bmats[2]){R3.bmats[2].reflectivity=0.5*(1-0.8*dk);}if(R3.waterMat)R3.waterMat.reflectivity=0.35*(1-0.8*dk);R3.lampMat.color.setScalar(0.45+0.55*dk);
+    for(const c of R3.clouds){c.position.x+=0.35;if(c.position.x>MW*T*1.3)c.position.x=-MW*T*0.3;c.material.opacity=(0.85-dk*0.65)*(1+rain*0.3)*(1-su*0.55);c.material.color.copy(col('#ffffff')).lerp(col('#6b7785'),rain*0.7).lerp(col('#262c3a'),dk);}
+    R3.waterTex.offset.x+=0.0009;R3.waterTex.offset.y+=0.0005;R3.waterMat.color.copy(col('#1f5f86')).lerp(col('#0a1a2e'),dk*0.8);R3.waterMat.specular.copy(col('#9fd0ee')).multiplyScalar(1-dk*0.7);}R3.scene.fog.color.copy(tmpC);R3.scene.fog.near=(900-rain*400-mist*780)*R3.fogScale;R3.scene.fog.far=(3200-rain*1400-mist*2050)*R3.fogScale;
+  R3.hemi.intensity=0.78-0.55*dk-0.2*rain+0.06*mist+0.04*su;R3.sun.intensity=Math.max(0.08,0.85-0.75*dk-0.4*rain-0.35*mist+0.15*su*(1-dk));
+  R3.sun.color.set(dk>0.6?0x8fa4ff:dusk>0.3?0xffb070:0xfff1d6);if(!(dk>0.6||dusk>0.3)){if(su>0.5)R3.sun.color.set(0xffe9b8);else if(wi>0.5)R3.sun.color.set(0xe6eef7);}
+  R3.bmats.forEach((m,i)=>m.emissiveIntensity=(i===2?0.6:0.9)*dk);if(R3.adMats)for(const m of R3.adMats)m.emissiveIntensity=0.7*dk;R3.glowMat.opacity=0.9*dk;R3.vglowMat.opacity=0.95*Math.max(0,dk-0.15)/0.85;R3.vmatHi.envMapIntensity=0.45*(1-0.85*dk);if(R3.bmats[2]){R3.bmats[2].reflectivity=0.5*(1-0.8*dk);}if(R3.waterMat)R3.waterMat.reflectivity=0.35*(1-0.8*dk);if(R3.lampMat)R3.lampMat.color.setScalar(0.45+0.55*dk);
   R3.beamMat.opacity=0.13*dk;
   const on=(frame>>3)%2;R3.flashA.color.set(on?0xff2d2d:0x550000);R3.flashB.color.set(on?0x220044:0x2d6bff);
   for(let k=0;k<R3.floods.length;k++){const f=R3.floods[k];f.material.opacity=Math.min(0.88,1.3*weather.flood);f.position.y=1+8.5*clamp((weather.flood-0.1)/0.5,0,1);f.visible=weather.flood>0.02;}

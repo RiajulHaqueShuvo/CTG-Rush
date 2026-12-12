@@ -83,6 +83,10 @@
   <div class="srow"><span>Graphics</span><div class="seg" id="s-gfx"><button data-v="auto">Auto</button><button data-v="low">Low</button><button data-v="medium">Medium</button><button data-v="high">High</button></div></div>
   <div class="hint" id="s-gfxhint"></div>
   <div class="srow"><span>Volume</span><input type="range" id="s-vol" min="0" max="100" step="5"><b id="s-volv"></b></div>
+  <div class="srow"><span>Weather</span><div class="seg" id="s-season"><button data-v="auto">Auto</button><button data-v="summer">☀️ Summer</button><button data-v="winter">❄️ Winter</button><button data-v="rainy">🌧️ Rainy</button></div></div>
+  <div class="hint" id="s-seasonhint"></div>
+  <div class="srow"><span>Time</span><div class="seg" id="s-time"><button data-v="auto">Auto</button><button data-v="day">☀️ Day</button><button data-v="night">🌙 Night</button></div></div>
+  <div class="hint" id="s-timehint"></div>
   <div class="srow"><span>Camera shake</span><div class="seg" id="s-shake"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
   <div class="srow"><span>People voices</span><div class="seg" id="s-voice"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
   <div class="srow"><span>View</span><div class="seg" id="s-view"><button data-v="3d">3D</button><button data-v="2d">Classic 2D</button></div></div>
@@ -1006,7 +1010,10 @@ const inFlood=(tx,ty)=>FLOOD.some(z=>tx>=z.x0&&tx<=z.x1&&ty>=z.y0&&ty<=z.y1);
 const floodedTile=(tx,ty)=>weather.flood>0.3&&inFlood(tx,ty)&&!SOLID[tileAt(tx,ty)];
 const floodedAt=(px,py)=>floodedTile(Math.floor(px/T),Math.floor(py/T));
 function updateWeather(){
-  if(--weather.next<=0){
+  const ss=SETTINGS.season;
+  if(ss==='summer'||ss==='winter'){weather.target=0;weather.next=1e9;}
+  else if(ss==='rainy'){if(weather.target<0.6)weather.target=1;if(--weather.next<=0){weather.target=weather.target>0.8?0.6:1;weather.next=60*(100+R()*60);}} // always raining: heavy, then lighter, then heavy
+  else if(--weather.next<=0){
     if(weather.target>0){weather.target=0;weather.next=60*(150+R()*120);toast('☀️ The rain is stopping','#ffe066');}
     else{weather.target=R()<0.55?1:0.5;weather.next=60*(80+R()*60);toast(weather.target>0.8?'🌧️ Heavy monsoon rain! Low streets may flood':'🌦️ It started raining','#9be7ff');}
   }
@@ -1276,6 +1283,7 @@ function drawFlood(x0,y0,x1,y1){
     const ph=Math.sin(frame*0.04+x*0.9+y*1.7);ctx.fillStyle=`rgba(255,255,255,${0.15*weather.flood})`;ctx.fillRect(x*T+8+ph*5,y*T+16,16,2);}}
 }
 function drawWeatherOverlay(){
+  if(SETTINGS.season==='winter'&&!use3D){ctx.fillStyle=`rgba(225,230,235,${0.22*(1-darkness()*0.5)})`;ctx.fillRect(0,0,VW,VH);}
   if(weather.rain<0.02&&!weather.thunder)return;
   ctx.fillStyle=`rgba(20,30,45,${0.3*weather.rain})`;ctx.fillRect(0,0,VW,VH);
   ctx.strokeStyle=`rgba(200,220,255,${0.35+0.2*weather.rain})`;ctx.lineWidth=1.2;ctx.beginPath();
@@ -1747,18 +1755,26 @@ function drawChallenges(px,py,pw,ph){
 }
 // ================= Touch controls (phones and tablets) =================
 // ================= Settings (graphics, volume, camera shake, view) =================
-const SETTINGS=Object.assign({gfx:'auto',vol:60,shake:true,voice:true},(()=>{try{return JSON.parse(store.get('ctgrush_settings')||'{}');}catch(e){return{};}})());
+const SETTINGS=Object.assign({gfx:'auto',vol:60,shake:true,voice:true,season:'auto',time:'auto'},(()=>{try{return JSON.parse(store.get('ctgrush_settings')||'{}');}catch(e){return{};}})());
 if(!SETTINGS.mix2){if(SETTINGS.vol===80)SETTINGS.vol=60;SETTINGS.mix2=1;try{store.set('ctgrush_settings',JSON.stringify(SETTINGS));}catch(e){}}
 let settingsOpen=false,pausedBefore=false;
 function saveSettings(){store.set('ctgrush_settings',JSON.stringify(SETTINGS));}
+// weather + time chosen in Settings (for testing the game in any condition)
+function applyWeatherSetting(now){const s=SETTINGS.season;
+  if(s==='summer'||s==='winter'){weather.target=0;weather.next=1e9;if(now){weather.rain=0;weather.flood=0;weather.thunder=0;}}
+  else if(s==='rainy'){weather.target=1;weather.next=60*(100+R()*60);if(now)weather.rain=1;}
+  else if(now&&weather.next>1e8)weather.next=60*30;}
+function applyTimeSetting(){if(SETTINGS.time==='day')gameMin=12*60;else if(SETTINGS.time==='night')gameMin=22*60;}
 function applySettings(){
   if(AC&&AC._out)AC._out.gain.value=SETTINGS.vol/100;
   if(typeof R3!=='undefined'&&R3.ready&&R3.setGraphics)R3.setGraphics(SETTINGS.gfx);
 }
 function syncSettingsUI(){
   const segOn=(id,v)=>document.querySelectorAll('#'+id+' button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
-  segOn('s-gfx',SETTINGS.gfx);segOn('s-shake',SETTINGS.shake?'on':'off');segOn('s-voice',SETTINGS.voice?'on':'off');segOn('s-view',use3D?'3d':'2d');
+  segOn('s-gfx',SETTINGS.gfx);segOn('s-season',SETTINGS.season);segOn('s-time',SETTINGS.time);segOn('s-shake',SETTINGS.shake?'on':'off');segOn('s-voice',SETTINGS.voice?'on':'off');segOn('s-view',use3D?'3d':'2d');
   document.getElementById('s-vol').value=SETTINGS.vol;document.getElementById('s-volv').textContent=SETTINGS.vol;
+  document.getElementById('s-seasonhint').textContent={auto:'Rain comes and goes by itself',summer:'Sunny and bright, no rain',winter:'Cool, misty and foggy, no rain',rainy:'Monsoon rain all the time, low streets flood'}[SETTINGS.season];
+  document.getElementById('s-timehint').textContent={auto:'The clock runs (1 game minute = 1 second)',day:'Always daytime (12:00)',night:'Always night (22:00)'}[SETTINGS.time];
   document.getElementById('s-gfxhint').textContent={auto:'Changes by itself to keep the game smooth',low:'Fastest — for older phones and laptops',medium:'No shadows, sharper picture',high:'Shadows and full detail'}[SETTINGS.gfx];
 }
 function openSettings(){if(settingsOpen)return;settingsOpen=true;pausedBefore=paused;if(state==='play')paused=true;for(const k in keys)keys[k]=false;syncSettingsUI();document.getElementById('settings').classList.add('open');}
@@ -1766,6 +1782,8 @@ function closeSettings(){if(!settingsOpen)return;settingsOpen=false;document.get
 function setupSettings(){
   const seg=(id,fn)=>document.querySelectorAll('#'+id+' button').forEach(b=>b.addEventListener('click',()=>{fn(b.dataset.v);syncSettingsUI();saveSettings();}));
   seg('s-gfx',v=>{SETTINGS.gfx=v;applySettings();});
+  seg('s-season',v=>{SETTINGS.season=v;applyWeatherSetting(true);});
+  seg('s-time',v=>{SETTINGS.time=v;applyTimeSetting();});
   seg('s-shake',v=>{SETTINGS.shake=v==='on';});
   seg('s-voice',v=>{SETTINGS.voice=v==='on';if(!SETTINGS.voice&&window.speechSynthesis)speechSynthesis.cancel();});
   seg('s-view',v=>{if(typeof R3==='undefined'||!R3.ready)return;use3D=v==='3d';store.set('ctgrush_view',v);});
@@ -2105,7 +2123,7 @@ function cleanup(){
 }
 function update(){
   frame++;
-  if(frame%60===0)gameMin=(gameMin+1)%1440;
+  if(SETTINGS.time==='day')gameMin=12*60;else if(SETTINGS.time==='night')gameMin=22*60;else if(frame%60===0)gameMin=(gameMin+1)%1440;
   if(player.car){stats.dist+=Math.abs(player.car.speed);stats.distBy=stats.distBy||{};stats.distBy[player.car.type]=(stats.distBy[player.car.type]||0)+Math.abs(player.car.speed);}
   if(wanted>stats.maxWanted)stats.maxWanted=wanted;
   if(frame%900===0)saveStats();
