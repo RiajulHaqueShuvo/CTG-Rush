@@ -5,7 +5,7 @@ for(let k=0;k<120;k++){if(await c.ev(`!!(window.R3&&R3.ready&&!document.getEleme
 await c.ev(`window._errs=[];window.addEventListener('error',e=>_errs.push(e.message));document.getElementById('play').click();`);await new Promise(r=>setTimeout(r,1500));
 console.log(await c.ev(`(()=>{const out=[];
  // drive a boat along the river from north to south under every main-river bridge
- for(const b of BRIDGES){const cx=(b.X0+b.X1)/2;const v=makeVehicle('boat',cx,(b.y0-3)*T,Math.PI/2);vehicles.push(v);v.ai='player';player.car=v;let minY=1e9,maxY=-1e9;
+ for(const b of BRIDGES){let cx=(b.X0+b.X1)/2,best=-1;for(let x=b.x0+1;x<b.x1;x++){const h=Math.min(deckAt(b,x*T),deckAt(b,(x+1)*T));if(h>best&&tileAt(x,b.y0-2)===WATER){best=h;cx=(x+.5)*T;}} /* boats steer for the high part of the span */const v=makeVehicle('boat',cx,(b.y0-3)*T,Math.PI/2);vehicles.push(v);v.ai='player';player.car=v;let minY=1e9,maxY=-1e9;
    for(let f=0;f<240;f++){for(const k in keys)keys[k]=false;keys.KeyW=true;update();minY=Math.min(minY,v.y);maxY=Math.max(maxY,v.y);}
    out.push('bridge '+b.x0+'-'+b.x1+' rows '+b.y0+'-'+b.y1+': boat went from row '+(b.y0-3)+' to row '+(v.y/T).toFixed(1)+(v.y>(b.y1+1)*T?' PASSED':' blocked'));
    player.car=null;vehicles.splice(vehicles.indexOf(v),1);}

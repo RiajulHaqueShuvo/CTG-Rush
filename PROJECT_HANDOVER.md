@@ -71,7 +71,7 @@ Last updated: 2026-12-12
 - Game x maps to 3D X, game y maps to 3D Z, and height is 3D Y.
 
 ### Map size
-- `MW=160` tiles wide by `MH=72` tall. It was 120 wide until 2026-12-12.
+- `MW=240` tiles wide by `MH=72` tall. It was 120, then 160, then 240 (all on 2026-12-12).
 - Arrays `map`, `part` (building id) and `colr` (colour index) are `Uint8/Int` arrays of size MW*MH. Read tiles with `tileAt(x,y)` and `tileAtP(px,py)`.
 
 ### Tile types
@@ -119,7 +119,14 @@ Last updated: 2026-12-12
 | `park` | Park |
 | Specials | Market, port, stadium and others |
 
-The east district (bx ≥ 11, added 2026-12-12) is mostly `bld`, with `village` near the south coast and `hill` on its north row.
+| `bostee` | Dense tin-roof sheds, one galli through the middle (east bank) |
+| `colony` | Packed 1-2 storey houses with a 2-lane inner street and a side galli (both banks) |
+| `pukur` | Houses round a pond (east bank) |
+
+- East bank (bx ≥ 11): `denseType()` picks bostee 55%, colony 40%, pukur 5%; 10% village near the south coast; hill only at bx 11-12 on row 0.
+- West bank: 70% of plain blocks are colony.
+- Dense blocks keep open footpath corners at junctions so turning buses do not scrape houses.
+- Dense homes: `part=30000+i`, `DENSE[i]` = 1/2/3 (bostee/colony/pukur), 2 homes per tile in 3D, built by `buildDense3()` in `street3d.js` (merged per 20x20-tile chunk, name `dense`).
 
 ### Building ids (`part[]`)
 | Range | What |
@@ -131,6 +138,7 @@ The east district (bx ≥ 11, added 2026-12-12) is mostly `bld`, with `village` 
 | 9020 to 9027 | Army: `P_ARMY_B1..B3` (barracks), `P_MESS`, `P_AMOSQ`, `P_MOTOR`, `P_AHQ`, `P_HANGAR2` |
 | 9030 to 9032 | Airport: `P_AHANGAR` (maintenance hangar), `P_ARFF` (fire station), `P_CARGO` |
 | 10000 and up | Village houses |
+| 30000 and up | Dense para homes (`30000+tile index`) |
 
 Heights are set in `buildingHeight()` in `render3d.js`.
 
@@ -169,10 +177,11 @@ Heights are set in `buildingHeight()` in `render3d.js`.
 
 ### Bridges
 - `buildBridges()` flood-fills BRIDGE tiles into `BRIDGES[]` and records the id per tile in `BRID`.
-- Each bridge has an approach ramp on land of up to 4 road tiles on each side (`aw`/`ae`). The ramp stops before any crossing road.
-- The deck rises smoothly to `DECK_H=50` (about 3.6 m) over `R=min(7T, 0.45*length)`, which is about a 13° slope.
-- `deckAt`, `deckY` and `deckPitch` give the height and tilt. Vehicles, wheels, people and the camera use them.
-- `BOAT_CLEAR=36`: boats can pass under where the deck is higher than that.
+- Pre-passes fill gaps: lanes ending in water/grass are extended, and bridge tiles on road columns that meet a road become ground-level junctions. Holes in a deck are filled into `BRID`.
+- Each bridge has land ramps of up to 8 tiles per side (`aw`/`ae`), with their own lengths `Rw`/`Re` (max 11 tiles).
+- Height `b.H` = min(`DECK_H=46`, what keeps the slope under **10°**). Short bridges are lower (H about 19-23).
+- `deckAt(b,px)` gives the height. `deckPose(v)` puts big vehicles on front and rear axles, so a bus tilts with the ramp instead of jumping.
+- `BOAT_CLEAR=32`: boats pass where the deck is higher. The 5-6 big bridges let boats through; the short low ones do not (by design).
 - In 3D, `buildBridges3` builds the deck strip, railings, lamps, piers (only over water) and embankment sides on the land ramps.
 - There are 7 bridges now, each 10 to 20 tiles long.
 
@@ -182,8 +191,8 @@ Heights are set in `buildingHeight()` in `render3d.js`.
 
 ### House count (honest numbers)
 - Before the inner streets there were about 420 house lots. With the inner streets it was about 416.
-- After the east expansion there are **695 lots** (310 generic + 101 village ids), about **1.65x**. This is not 10x.
-- Making it 10x would need much smaller houses or a much bigger map, and the frame time would suffer on phones.
+- After the east expansion there were 695 lots, about 1.65x.
+- Now (map 240 wide + dense paras): **3861 homes** (127 lots + 3734 dense homes), about **9.3x** the old 416.
 
 ## 6. Traffic, police and signals
 
@@ -221,7 +230,9 @@ Heights are set in `buildingHeight()` in `render3d.js`.
     - The car also gets a centre console and gear stick.
     - The bus gets a grab pole, driver's fan and ticket box.
     - The truck gets a painted "truck art" header.
-    - The steering wheel of bus and truck is visible (moved closer and lower, `wd 8.5`, `wdrop -3.2`).
+    - Cockpit rewritten: `wheel()` is a tilted group with a `spin` child that turns with `v.steerIn` (bus/truck x2.6, car x1.7, CNG x0.5). Bus/truck have a big flat wheel (tilt about 64°) with a spinner knob, engine hump and long gear lever.
+    - `cluster()` is a real gauge panel (canvas speedometer 0-120 + fuel/temp, CNG 0-80) with a live needle.
+    - The eye uses `o.localToWorld`, so the view tilts with the vehicle on ramps.
     - `OPEN_SEAT` vehicles (bike, rickshaw, boat, tank) keep their model.
 
 ## 8. Other gameplay systems (all in index.html)
@@ -256,14 +267,15 @@ Scripts are in `tools/tests/`; see `tools/tests/README.md`.
 
 | Check | Last result (2026-12-12) |
 |---|---|
-| `errload` PC 900x600 and phone 844x390 | No errors, kids 103 |
-| `perf2` PC | high 14.2 ms, low 7 ms, about 516k triangles |
-| `perf2` phone 844x390 | high 11 ms, low 8.1 ms |
-| `traffic2` | avgSpeed 1.91, stuck 0 |
-| `boatpass` | all 7 bridges PASSED; a car crossed |
-| `turn3` | all bus/truck/car turns OK (node 4,2 left has an old stop about 14 tiles north, not turn-related) |
+| `errload` PC 900x600 and phone 844x390 | No errors, kids 477 |
+| `perf3` PC 1280x720 (median render, gl.finish) | high about 13-20 ms vs 15-26 ms before; about 250k triangles vs 520k |
+| `perf3` phone 844x390 | high 11-15 ms vs 11-25 ms before |
+| `traffic2` | avgSpeed 2.55, stuck 0 |
+| `boatpass` | 6 PASSED (big bridges); short low bridges block boats by design; a car crossed |
+| `bridgebus` | bus + truck, both ways, every bridge: all PASS, tilt ≤ 9.9° |
+| `turn3` | OK except node 9,2 car right (stop 311, dmg tile3) and the old 4,2 left stop |
 
-Before the map grew, PC high was 8.5 ms, so the bigger world costs about 5 ms per frame.
+perf timings are noisy; run each 2 times and compare with the pushed version on another port.
 
 4. Take screenshots with `shots.mjs` and send a grid to the owner. Also save the grid into `game-dev-kit/`.
 
@@ -293,10 +305,10 @@ Before the map grew, PC high was 8.5 ms, so the bigger world costs about 5 ms pe
 
 ## 11. Known limits and ideas for next time
 
-- The house count is about 1.65x of the old map, not 10x (see section 5).
-- The bigger map costs about 5 ms per frame. If phones feel slow, think about:
-  - hiding far buildings by distance (chunked meshes)
-  - turning off shadows on the far facilities mesh
+- three.js r149 never frustum-culls an InstancedMesh by itself. Use `R3.lib.chunkInst()` for any new static instanced objects (it splits them per 20x20 chunk with a bounding sphere).
+- Shadow map updates every 2nd frame; the shadow pass is still the biggest cost.
+- Two trucks take small damage (dmg 6) on the short low bridges 67-73 and 70-76.
+- `turn3`: car right turn at node 9,2 gets stuck at a corner (stop 311).
 - The `turn3` left turn at node 4,2 stops about 14 tiles north (old, not turn-related).
 - The traffic `longOverlap` metric is noisy.
 - Ideas:
@@ -318,3 +330,7 @@ Before the map grew, PC high was 8.5 ms, so the bigger world costs about 5 ms pe
   - Wall gates now follow the roads.
   - The ground texture is capped by GPU size (4096 px on phones).
   - Added this handover doc and `tools/tests/`.
+- 2026-12-12 (2nd): Map 160 → 240 wide. New dense paras (bostee, colony, pukur), about 9.3x the old house count.
+  - Bridges: gap/hole fixes, ramps up to 8 tiles, slope capped at 10°, `deckPose` axle tilt for buses/trucks; new `bridgebus.mjs` test.
+  - Cockpit rewritten: turning steering wheel, real gauge cluster with live needle, bus/truck big flat wheel.
+  - Speed: city meshes chunked, camera far plane follows fog, shadows every 2nd frame, trees/shrubs/billboards/posters/barricades instanced per chunk (triangles about halved).

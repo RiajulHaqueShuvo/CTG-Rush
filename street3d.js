@@ -172,10 +172,10 @@ function buildRoads(scene){
     if(H(X,y,212)<0.7)shrubs.push([cx,z0+T/2+(H(X,y,213)-.5)*16]);}}
   const dm=new THREE.Mesh(boxesGeometry(divBoxes,false),new THREE.MeshLambertMaterial({vertexColors:true}));dm.receiveShadow=true;scene.add(dm);
   scene.add(new THREE.Mesh(quadsGeometry(divQ),R3.stripeMat));
-  const sh=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(6,0).translate(0,8,0),new THREE.MeshLambertMaterial({color:0xffffff}),Math.max(1,shrubs.length));
-  const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),ps=new V3(),sc=new V3(),tc=new THREE.Color();
-  shrubs.forEach(([x,z],k)=>{const h=H(k,3,214);ps.set(x,0,z);sc.set(0.8+h*0.6,0.7+h*0.5,0.8+h*0.6);q.setFromAxisAngle(new V3(0,1,0),h*6);m4.compose(ps,q,sc);sh.setMatrixAt(k,m4);
-    tc.set(h<0.15?0xe84393:h<0.3?0xf1c40f:h<0.65?0x3a8a34:0x2e7d32);sh.setColorAt(k,tc);});sh.castShadow=true;scene.add(sh);
+  const q=new THREE.Quaternion(),ps=new V3(),sc=new V3(),SM=[],SC=[];
+  shrubs.forEach(([x,z],k)=>{const h=H(k,3,214);ps.set(x,0,z);sc.set(0.8+h*0.6,0.7+h*0.5,0.8+h*0.6);q.setFromAxisAngle(new V3(0,1,0),h*6);SM.push(new THREE.Matrix4().compose(ps,q,sc));
+    SC.push(new THREE.Color(h<0.15?0xe84393:h<0.3?0xf1c40f:h<0.65?0x3a8a34:0x2e7d32));});
+  if(SM.length)L().chunkInst(scene,new THREE.IcosahedronGeometry(6,0).translate(0,8,0),new THREE.MeshLambertMaterial({color:0xffffff}),SM,{colors:SC,name:'shrubs'});
 
   // electric poles on the footpath edge, with sagging, tangled cables between them
   const poles=[],pb=[];
@@ -225,8 +225,8 @@ function buildBarricades(scene){
     for(const o of[-12,12])spots.push([ex+(dx?0:o),ez+(dx?o:0),a+(H(x,y,260+o)-.5)*0.12]);
     ob(Math.min(ex,ex)-(dx?3:T/2),ez-(dx?T/2:3),ex+(dx?3:T/2),ez+(dx?T/2:3));}                  // you can't drive through
   R3.barricades=spots.length;if(!spots.length)return;
-  const im=new THREE.InstancedMesh(barricadeGeo(),new THREE.MeshLambertMaterial({vertexColors:true}),spots.length);const m=new THREE.Matrix4();
-  const sc_=new THREE.Matrix4().makeScale(1.3,1.3,1.3);spots.forEach(([x,z,a],k)=>{m.makeRotationY(a).multiply(sc_).setPosition(x,0,z);im.setMatrixAt(k,m);});im.castShadow=true;scene.add(im);
+  const sc_=new THREE.Matrix4().makeScale(1.3,1.3,1.3),BM=spots.map(([x,z,a])=>new THREE.Matrix4().makeRotationY(a).multiply(sc_).setPosition(x,0,z));
+  L().chunkInst(scene,barricadeGeo(),new THREE.MeshLambertMaterial({vertexColors:true}),BM,{name:'barricades'});
 }
 
 // ---------- 1e. boundary walls: army base (concrete wall + barbed wire) and airport (security fence) ----------
@@ -282,6 +282,60 @@ function buildBridges3(scene){
   const dm=new THREE.Mesh(g,new THREE.MeshLambertMaterial({map:tex,side:THREE.DoubleSide}));dm.receiveShadow=true;dm.castShadow=true;scene.add(dm);
   const gm=new THREE.Mesh(mergeGeos(grey),new THREE.MeshLambertMaterial({vertexColors:true}));gm.castShadow=true;gm.receiveShadow=true;scene.add(gm);
   R3.bridges3=BRIDGES.length;
+}
+
+// ---------- 1b0. dense paras: two small homes on every tile (tin-shed bostee, colony houses, houses round a pond) ----------
+// Built from plain quads (no hidden faces), merged per 20x20-tile chunk so the camera only draws the chunks it can see.
+function buildDense3(scene){
+  const F=L().FLOOR,CH=20,chunks=new Map(),c3=new THREE.Color();
+  const walk=(x,y)=>{const t=tileAt(x,y);return t===SIDE||t===ROAD||t===DROAD||t===PARK||t===GRASS||t===MARKET;};
+  const WALL_B=['#9ea7ad','#b08d57','#a0522d','#4f7fa8','#6b8f5e','#c48a8a','#8d8f86','#b9a27a'],ROOF_B=['#8a4b2a','#a0623d','#8f9aa3','#2f6db5','#b3b8bb','#7d8a91'];
+  const WALL_C=['#e8d8b0','#cfe3d0','#f2c6b4','#c9d7ea','#f0e3a0','#e5c3d9','#f4f1ea','#d9c2a5','#bfe0dd','#f3b9a0'];
+  for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){const i=y*MW+x;if(map[i]!==BLD||part[i]<30000)continue;
+    const key=((x/CH)|0)+','+((y/CH)|0);let C=chunks.get(key);if(!C)chunks.set(key,C={p:[],n:[],c:[]});
+    let ucx=0,ucy=0,ucz=0; // centre of the home being built: every quad is turned to face away from it (so only front faces are needed)
+    const q=(a,b,c,d,col,shade=1)=>{
+      const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=d[0]-a[0],vy=d[1]-a[1],vz=d[2]-a[2];let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;const l=Math.hypot(nx,ny,nz)||1;nx/=l;ny/=l;nz/=l;
+      const mx=(a[0]+c[0])/2-ucx,my=(a[1]+c[1])/2-ucy,mz=(a[2]+c[2])/2-ucz;if(nx*mx+ny*my+nz*mz<0){nx=-nx;ny=-ny;nz=-nz;const t_=b;b=d;d=t_;}
+      c3.set(col);for(const v of[a,b,c,a,c,d]){C.p.push(v[0],v[1],v[2]);C.n.push(nx,ny,nz);const ao=v[1]<1?0.72*shade:shade;C.c.push(c3.r*ao,c3.g*ao,c3.b*ao);}};
+    // which side faces the lane: the door goes there, and the tile is split into two homes side by side along that frontage
+    let fx=0,fz=1;if(walk(x,y+1)){fx=0;fz=1;}else if(walk(x,y-1)){fx=0;fz=-1;}else if(walk(x+1,y)){fx=1;fz=0;}else if(walk(x-1,y)){fx=-1;fz=0;}
+    const k=DENSE[i];
+    for(let s_=0;s_<2;s_++){const h=hash(x*2+s_,y,82),h2=hash(x*2+s_,y,83);
+      // local frame: a = along the frontage, f = towards the lane
+      let x0,x1,z0,z1;if(fz){x0=x*T+s_*T/2+0.8;x1=x*T+(s_+1)*T/2-0.8;z0=y*T+1.5;z1=(y+1)*T-1.5;}else{z0=y*T+s_*T/2+0.8;z1=y*T+(s_+1)*T/2-0.8;x0=x*T+1.5;x1=(x+1)*T-1.5;}
+      const shed=k===1||(k===3&&h2<0.5);ucx=(x0+x1)/2;ucz=(z0+z1)/2;
+      const hw=shed?30+h*5:(k===2&&h2<0.55?F*2:F)+(k===2?0:-6),hf=shed?hw+5:hw,hb=hw; // shed: roof slopes down to the back
+      const wc=shed?WALL_B[h*WALL_B.length|0]:WALL_C[h*WALL_C.length|0];ucy=hb*0.45;
+      // corners: front edge is the side facing the lane
+      const P=(u,v,yv)=>{ // u: 0..1 along frontage, v: 0 back .. 1 front
+        if(fz){const xx=x0+(x1-x0)*u,zz=fz>0?z0+(z1-z0)*v:z1-(z1-z0)*v;return[xx,yv,zz];}
+        const zz=z0+(z1-z0)*(fx>0?1-u:u),xx=fx>0?x0+(x1-x0)*v:x1-(x1-x0)*v;return[xx,yv,zz];};
+      const flip=(fz<0||fx<0)?1:0; // keep quads facing outwards whatever the orientation
+      const Q=(a,b,c,d,col,sh)=>{const sw=(fz>0||fx<0)?0:1;if(sw)q(d,c,b,a,col,sh);else q(a,b,c,d,col,sh);};
+      // walls: front, back, two sides (side tops follow the roof slope)
+      Q(P(0,1,0),P(1,1,0),P(1,1,hf),P(0,1,hf),wc,1);Q(P(1,0,0),P(0,0,0),P(0,0,hb),P(1,0,hb),wc,0.8);
+      Q(P(0,0,0),P(0,1,0),P(0,1,hf),P(0,0,hb),wc,0.9);Q(P(1,1,0),P(1,0,0),P(1,0,hb),P(1,1,hf),wc,0.9);
+      if(shed){const rc=ROOF_B[h2*ROOF_B.length|0],o=0.08;   // tin roof with a little overhang, and its front edge
+        Q(P(-o,-o,hb+0.6),P(-o,1+o*2,hf+1.2),P(1+o,1+o*2,hf+1.2),P(1+o,-o,hb+0.6),rc,1);
+        Q(P(-o,1+o*2,hf),P(1+o,1+o*2,hf),P(1+o,1+o*2,hf+1.2),P(-o,1+o*2,hf+1.2),rc,0.7);
+        Q(P(0.3,1.02,0),P(0.7,1.02,0),P(0.7,1.02,24),P(0.3,1.02,24),h<0.5?'#3b2a20':'#2f5f8a',1);           // door
+        if(h2>0.6)Q(P(0.1,1.02,15),P(0.25,1.02,15),P(0.25,1.02,21),P(0.1,1.02,21),'#1d2226',1);      // small window
+      }else{const rc=col_(wc,0.86);
+        Q(P(0,0,hw),P(0,1,hw),P(1,1,hw),P(1,0,hw),rc,1);                                               // flat roof
+        Q(P(0,1,hw),P(1,1,hw),P(1,1,hw+5),P(0,1,hw+5),col_(wc,0.95),1);                                 // parapet front
+        Q(P(0.32,1.02,0),P(0.68,1.02,0),P(0.68,1.02,27),P(0.32,1.02,27),['#5a3d2b','#2e6b4f','#6d4c41','#37474f'][h2*4|0],1); // door
+        Q(P(0.25,1.25,29),P(0.75,1.25,29),P(0.75,1.02,29),P(0.25,1.02,29),col_(wc,0.75),1);              // sunshade over the door
+        for(let f=0;f*F<hw-8;f++)if(f>0||h<0.5)Q(P(f?0.3:0.72,1.02,f*F+15),P(f?0.7:0.92,1.02,f*F+15),P(f?0.7:0.92,1.02,f*F+30),P(f?0.3:0.72,1.02,f*F+30),'#30404a',1); // windows
+        if(h2<0.4){const tc=h2<0.2?'#1d1d1d':'#2c6fbf';Q(P(0.25,0.2,hw),P(0.25,0.55,hw),P(0.25,0.55,hw+12),P(0.25,0.2,hw+12),tc,0.8);Q(P(0.75,0.55,hw),P(0.75,0.2,hw),P(0.75,0.2,hw+12),P(0.75,0.55,hw+12),tc,0.8);
+          Q(P(0.25,0.55,hw),P(0.75,0.55,hw),P(0.75,0.55,hw+12),P(0.25,0.55,hw+12),tc,1);Q(P(0.25,0.2,hw+12),P(0.25,0.55,hw+12),P(0.75,0.55,hw+12),P(0.75,0.2,hw+12),tc,1);} // water tank
+      }
+    }
+  }
+  const mat=new THREE.MeshLambertMaterial({vertexColors:true});let n=0;
+  for(const C of chunks.values()){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(C.p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(C.n,3));
+    g.setAttribute('color',new THREE.Float32BufferAttribute(C.c,3));g.computeBoundingSphere();const m=new THREE.Mesh(g,mat);m.castShadow=true;m.receiveShadow=true;m.name='dense';scene.add(m);n+=C.p.length/9;}
+  R3.denseTris=n;
 }
 
 // ---------- 1b1b. airport, cantonment and garments details (all made in code) ----------
@@ -369,10 +423,11 @@ function buildPoliceStation(scene){
 // ---------- 1b3. traffic police stands: a round white/red stand with a big umbrella in the middle of the crossing ----------
 function buildCopStands(scene){
   if(typeof COPS==='undefined'||!COPS.size)return;const parts=[],{paintGeo,mergeGeos}=L();
-  for(const key of COPS){const [i,j]=key.split(',').map(Number),p=nodePos(i,j);ob(p.x-9,p.y-9,p.x+9,p.y+9);
-    parts.push(paintGeo(new THREE.CylinderGeometry(10,11,3,16).translate(p.x,1.5,p.y),'#c0392b'),paintGeo(new THREE.CylinderGeometry(9.4,9.6,1.4,16).translate(p.x,3.6,p.y),'#f2efe6'),
-      paintGeo(new THREE.CylinderGeometry(0.5,0.5,40,5).translate(p.x-6,22,p.y-6),'#9a9a9a'),                       // umbrella pole at the edge of the stand
-      paintGeo(new THREE.ConeGeometry(17,7,10,1,true).translate(p.x-6,45,p.y-6),'#1e5aa8'),paintGeo(new THREE.ConeGeometry(17.4,1.2,10,1,true).translate(p.x-6,41.4,p.y-6),'#ffffff'));}
+  // a small round podium (about 0.9 m across) so buses and trucks in their lanes pass it; the umbrella sits above bus-roof height
+  for(const key of COPS){const [i,j]=key.split(',').map(Number),p=nodePos(i,j);ob(p.x-3,p.y-3,p.x+3,p.y+3);
+    parts.push(paintGeo(new THREE.CylinderGeometry(6,6.6,3,14).translate(p.x,1.5,p.y),'#c0392b'),paintGeo(new THREE.CylinderGeometry(5.6,5.8,1.4,14).translate(p.x,3.6,p.y),'#f2efe6'),
+      paintGeo(new THREE.CylinderGeometry(0.5,0.5,56,5).translate(p.x-3.5,30,p.y-3.5),'#9a9a9a'),
+      paintGeo(new THREE.ConeGeometry(14,6,10,1,true).translate(p.x-3.5,61,p.y-3.5),'#1e5aa8'),paintGeo(new THREE.ConeGeometry(14.4,1.2,10,1,true).translate(p.x-3.5,57.8,p.y-3.5),'#ffffff'));}
   const m=new THREE.Mesh(mergeGeos(parts),new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}));m.castShadow=true;m.receiveShadow=true;scene.add(m);
 }
 
@@ -521,7 +576,7 @@ function updateWheels(){
   for(const v of vehicles){const o=v._o3;if(!o||!o.visible||v.wreck||v.alt>0||v.sink>0)continue;if(Math.abs(v.x-me.x)>900||Math.abs(v.y-me.y)>900)continue;
     v._spin=(v._spin||0)+(v.ai==='traffic'?v.speed:v.speed)/5;
     const spec=WHEELS[v.type];
-    const dk=v.type==='boat'?0:deckY(v.x,v.y),pit=dk?deckPitch(v.x,v.y,v.a):0;const base=()=>{M.makeRotationY(-v.a).setPosition(v.x,dk,v.y);if(pit)M.multiply(Rz.makeRotationZ(pit));};
+    const dp=deckPose(v),dk=dp[0],pit=dp[1];const base=()=>{M.makeRotationY(-v.a).setPosition(v.x,dk,v.y);if(pit)M.multiply(Rz.makeRotationZ(pit));};
     if(spec&&n<396){for(const [fx,fz] of spec){const z=fz===0?0:Math.sign(fz)*(v.h/2-1);base();const sy=(R3.VSC&&R3.VSC[v.type]||[1,1,1])[1];
         Mj.makeTranslation(v.w*fx,4.6*sy,z);M.multiply(Mj).multiply(Rz.makeRotationZ(-v._spin)).multiply(Sc.makeScale(sy,sy,1));WH.setMatrixAt(n++,M);}}
     else if((v.type==='rickshaw'||v.type==='bike')&&m<296){const pts=v.type==='bike'?[[v.w*0.38,0],[-v.w*0.38,0]]:[[-v.w/2+5,v.h/2-1],[-v.w/2+5,-v.h/2+1],[v.w/2-3,0]];
@@ -641,7 +696,7 @@ R3.brickTexture=brickTex;
 
 // ---------- hooks used by render3d.js ----------
 R3.buildStreet=function(scene){
-  FLOOR_=L().FLOOR;paintRoadDecals();buildRoads(scene);buildBarricades(scene);buildWalls3(scene);buildBridges3(scene);buildFacilities3(scene);buildPoliceStation(scene);buildSignals(scene);buildCopStands(scene);buildPeople2(scene);buildWheels(scene);buildStreetLife(scene);
+  FLOOR_=L().FLOOR;paintRoadDecals();buildRoads(scene);buildBarricades(scene);buildWalls3(scene);buildBridges3(scene);buildFacilities3(scene);buildDense3(scene);buildPoliceStation(scene);buildSignals(scene);buildCopStands(scene);buildPeople2(scene);buildWheels(scene);buildStreetLife(scene);
 };
 R3.updatePeople2=updatePeople2;
 R3.decorateVehicle=decorateVehicle;

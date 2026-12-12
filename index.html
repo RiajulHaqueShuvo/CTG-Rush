@@ -161,7 +161,7 @@ function boom(){tone(50,.6,'sawtooth',.2);tone(90,.4,'square',.08);}
 //  Bay of Bengal on the west and south, Port of Chittagong on the north-west coast, Shah Amanat Airport and
 //  Patenga Sea Beach on the west coast, the Karnaphuli river running down the middle and splitting around
 //  Sitakunda Park, the Chandgaon hills, Chittagong University and Hathazari on the east side.
-const T=48,MW=160,MH=72; // map grew east (was 120 wide): a new district east of Hathazari Road, a bigger cantonment and the garments zone
+const T=48,MW=240,MH=72; // map grew east (was 120 wide): a new district east of Hathazari Road, a bigger cantonment and the garments zone
 const GRASS=0,ROAD=1,SIDE=2,BLD=3,WATER=4,SAND=5,TREE=6,BRIDGE=7,PORT=8,CONT=9,PARK=10,RAIL=11,AIRPORT=12,STALL=13,MARKET=14,FIELD=15,DROAD=16,TUNNEL=17,ARMYT=18;
 const SOLID=[0,0,0,1,1,0,1,0,0,1,0,0,0,1,0,0,0,0,0];
 // Army base (Chattogram Cantonment) in the north-east hills, with an east-west airstrip for the jets
@@ -196,20 +196,38 @@ const riverEX=y=>lineX(y,RIVER_E);
 function inRiver(x,y){return lineDist(x,y,RIVER_S)<riverHalf(y)||lineDist(x,y,RIVER_ES)<RIVER_EH;}
 const eastBank=(x,y)=>x>riverX(y);
 // ---- raised bridges: each bridge deck climbs from the banks to DECK_H in the middle, so speedboats can pass underneath ----
-const DECK_H=50,BOAT_CLEAR=36;            // deck 3.6 m above the water; a boat needs about 2.6 m
+const DECK_H=46,BOAT_CLEAR=32;            // deck 3.3 m above the water; a speedboat needs about 2.3 m
 let BRIDGES=[],BRID=null,bake3D=false;
 function buildBridges(){BRID=new Int16Array(MW*MH).fill(-1);BRIDGES=[];
+  // tidy the bridge rows first: (1) a bridge lane that ends in water or a grass verge is carried on to the road; gaps inside a bridge are decked
+  for(let y=0;y<MH;y++)for(let x=1;x<MW-1;x++){if(map[y*MW+x]!==BRIDGE)continue;
+    for(const d of[1,-1]){let k=1;while(k<=4&&[WATER,GRASS,SAND,TREE].includes(tileAt(x+d*k,y)))k++;
+      if(k>1&&k<=4&&[ROAD,BRIDGE].includes(tileAt(x+d*k,y)))for(let j=1;j<k;j++){const i=y*MW+x+d*j;map[i]=BRIDGE;part[i]=0;}}}
+  // (2) where a crossing road meets a bridge, the junction stays at ground level (no half-raised crossings)
+  for(let x=0;x<MW;x++){if(!(isRoadLine(x,RL_X)||wideCol(x)))continue;
+    for(let y=0;y<MH;y++){if(map[y*MW+x]!==BRIDGE)continue;let yb=y;while(yb+1<MH&&map[(yb+1)*MW+x]===BRIDGE)yb++;
+      if(tileAt(x,y-1)===ROAD||tileAt(x,yb+1)===ROAD)for(let k=y;k<=yb;k++)map[k*MW+x]=ROAD;y=yb;}}
   for(let i=0;i<MW*MH;i++){if(map[i]!==BRIDGE||BRID[i]>=0)continue;const id=BRIDGES.length,b={x0:1e9,x1:-1,y0:1e9,y1:-1};const st=[i];BRID[i]=id;
     while(st.length){const k=st.pop(),x=k%MW,y=k/MW|0;b.x0=Math.min(b.x0,x);b.x1=Math.max(b.x1,x);b.y0=Math.min(b.y0,y);b.y1=Math.max(b.y1,y);
       for(const [dx,dy] of[[1,0],[-1,0],[0,1],[0,-1]]){const q=(y+dy)*MW+x+dx;if(x+dx<0||x+dx>=MW||y+dy<0||y+dy>=MH||map[q]!==BRIDGE||BRID[q]>=0)continue;BRID[q]=id;st.push(q);}}
     // approach ramps on land: the deck starts climbing up to 4 road tiles before the water, stopping short of any crossing road
     const plain=x=>{if(isRoadLine(x,RL_X)||wideCol(x))return false;for(let y=b.y0;y<=b.y1;y++)if(tileAt(x,y)!==ROAD)return false;
       return tileAt(x,b.y0-1)!==ROAD&&tileAt(x,b.y1+1)!==ROAD;};
-    b.aw=0;while(b.aw<4&&plain(b.x0-b.aw-1))b.aw++;b.ae=0;while(b.ae<4&&plain(b.x1+b.ae+1))b.ae++;
+    b.aw=0;while(b.aw<8&&plain(b.x0-b.aw-1))b.aw++;b.ae=0;while(b.ae<8&&plain(b.x1+b.ae+1))b.ae++;
     for(let y=b.y0;y<=b.y1;y++){for(let k=1;k<=b.aw;k++)BRID[y*MW+b.x0-k]=id;for(let k=1;k<=b.ae;k++)BRID[y*MW+b.x1+k]=id;}
-    b.X0=b.x0*T;b.X1=(b.x1+1)*T;b.S0=(b.x0-b.aw)*T;b.S1=(b.x1+1+b.ae)*T;b.R=Math.min(7*T,(b.S1-b.S0)*0.45);BRIDGES.push(b);}}
-function deckAt(b,px){const u=clamp(Math.min(px-b.S0,b.S1-px)/b.R,0,1);return DECK_H*u*u*(3-2*u);}
+    for(let y=b.y0;y<=b.y1;y++)for(let x=b.x0;x<=b.x1;x++){const i=y*MW+x;if(BRID[i]<0&&DRIVE_OK(map[i])&&!(isRoadLine(x,RL_X)||wideCol(x)))BRID[i]=id;} // no holes in an uneven deck
+    b.X0=b.x0*T;b.X1=(b.x1+1)*T;b.S0=(b.x0-b.aw)*T;b.S1=(b.x1+1+b.ae)*T;
+    // the top (2 tiles flat, where boats pass) sits as near the middle of the whole span as the water allows, so both ramps are as long as possible
+    const mid=clamp((b.S0+b.S1)/2,b.X0+2*T,b.X1-2*T);b.Rw=Math.min(11*T,(mid-T-b.S0)*0.95);b.Re=Math.min(11*T,(b.S1-mid-T)*0.95);b.R=Math.min(b.Rw,b.Re);
+    b.H=Math.min(DECK_H,Math.tan(10/57.3)*b.R/1.5);  // never steeper than about 10 degrees; a short bridge stays lower (boats can't pass under it)
+    BRIDGES.push(b);}}
+function deckAt(b,px){const u=clamp(Math.min((px-b.S0)/(b.Rw||b.R),(b.S1-px)/(b.Re||b.R)),0,1);return (b.H||DECK_H)*u*u*(3-2*u);}
 function deckY(px,py){if(!BRID)return 0;const tx=Math.floor(px/T),ty=Math.floor(py/T);if(tx<0||ty<0||tx>=MW||ty>=MH)return 0;const id=BRID[ty*MW+tx];return id<0?0:deckAt(BRIDGES[id],px);}
+// a vehicle on a ramp rests on its front and rear axles: height = their average, tilt = the slope between them
+// (long buses and trucks no longer dig their nose into the ramp or float over the top)
+function deckPose(v){if(v._dkF===frame)return v._dk;v._dkF=frame;if(v.type==='boat'||v.alt>0)return v._dk=[0,0];
+  const h=Math.max(6,v.w*0.36),c=Math.cos(v.a),s=Math.sin(v.a),f=deckY(v.x+c*h,v.y+s*h),b=deckY(v.x-c*h,v.y-s*h);
+  return v._dk=(f||b)?[(f+b)/2,Math.atan((f-b)/(2*h))]:[0,0];}
 function deckPitch(px,py,a){const d=deckY(px+4,py)-deckY(px-4,py);return d?Math.atan(d/8*Math.cos(a)):0;}
 function bridgeLowTile(tx,ty){const id=BRID?BRID[ty*MW+tx]:-1;if(id<0)return false;const b=BRIDGES[id];return Math.min(deckAt(b,tx*T),deckAt(b,(tx+1)*T))<BOAT_CLEAR;}
 const southBank=eastBank; // older code name
@@ -250,27 +268,34 @@ const BLOCK_TYPES={
   '3,2':'circuit','4,2':'park','3,3':'towers','4,3':'police','3,4':'firestation','4,4':'market',
   '7,0':'hill','7,2':'lake','7,3':'mazar','8,3':'campus',
 };
+// the three dense para types (each tile holds 2 small homes, built cheaply in 3D by buildDense3 in street3d.js)
+const DENSE=new Uint8Array(MW*MH),DENSE_K={bostee:1,colony:2,pukur:3};
+function denseType(bx,by){const h=hash(bx,by,77);return h<0.55?'bostee':h<0.95?'colony':'pukur';}
 function blockType(bx,by,cx,cy){
   if(peninsula(cx,cy))return'forest';                               // Sitakunda Park
   const named=BLOCK_TYPES[bx+','+by];if(named)return named;
   if(eastBank(cx,cy)){
-    if(bx>=11){if(by===0)return'hill';if(cy>56)return'village';return hash(bx,by,1)<0.06?'park':'bld';} // the new east district: dense neighbourhoods
-    if(cx>84&&cy<40&&(cx>104||hash(bx,by,8)<0.35))return'hillpara'; /* hillpara: houses among the trees on the hills, with a street through */if(cy>56)return'village';return hash(bx,by,1)<0.1?'park':'bld';}
-  return hash(bx,by,1)<0.05?'park':'bld';
+    if(bx>=11&&bx<=12&&by===0)return'hill';                                  // green hills behind the cantonment; further east the hill slopes are built up
+    if(bx<11&&cx>84&&cy<40&&(cx>104||hash(bx,by,8)<0.35))return'hillpara'; /* hillpara: houses among the trees on the hills, with a street through */
+    if(hash(bx,by,1)<0.05)return'park';
+    if(cy>56&&hash(bx,by,78)<0.1)return'village';
+    return denseType(bx,by);}                                                  // dense low-rise paras: tin-shed bostee, colony lanes, houses round a pond
+  if(hash(bx,by,1)<0.05)return'park';
+  return hash(bx,by,84)<0.7?'colony':'bld';                                    // west bank: most plain blocks are colony lanes
 }
 // main roads are 4 lanes wide: the old footpaths become the outer lanes and new footpaths are cut from the blocks
 const WIDE_H=Object.keys(ROAD_NAMES.h).map(Number),WIDE_V=Object.keys(ROAD_NAMES.v).map(Number);
 const wideRow=y=>WIDE_H.some(L=>y===L-1||y===L+2),wideCol=x=>WIDE_V.some(L=>x===L-1||x===L+2);
 function widenMainRoads(){
-  const toRoad=t=>t===SIDE||t===TREE||t===GRASS||t===PARK;
+  const toRoad=(t,x,y)=>t===SIDE||t===TREE||t===GRASS||t===PARK||(t===BLD&&part[y*MW+x]>=30000); // dense-para homes built up to the kerb give way to the extra lanes
   const toSide=t=>t===BLD||t===PARK||t===TREE||t===GRASS||t===STALL||t===CONT||t===FIELD||t===PORT;
   const set=(x,y,t)=>{const i=y*MW+x;map[i]=t;part[i]=0;};
   for(const L of WIDE_H)for(let x=0;x<MW;x++){
-    if(tileAt(x,L)===ROAD&&toRoad(tileAt(x,L-1)))set(x,L-1,ROAD);
-    if(tileAt(x,L+1)===ROAD&&toRoad(tileAt(x,L+2)))set(x,L+2,ROAD);}
+    if(tileAt(x,L)===ROAD&&toRoad(tileAt(x,L-1),x,L-1))set(x,L-1,ROAD);
+    if(tileAt(x,L+1)===ROAD&&toRoad(tileAt(x,L+2),x,L+2))set(x,L+2,ROAD);}
   for(const L of WIDE_V)for(let y=0;y<MH;y++){
-    if(tileAt(L,y)===ROAD&&toRoad(tileAt(L-1,y)))set(L-1,y,ROAD);
-    if(tileAt(L+1,y)===ROAD&&toRoad(tileAt(L+2,y)))set(L+2,y,ROAD);}
+    if(tileAt(L,y)===ROAD&&toRoad(tileAt(L-1,y),L-1,y))set(L-1,y,ROAD);
+    if(tileAt(L+1,y)===ROAD&&toRoad(tileAt(L+2,y),L+2,y))set(L+2,y,ROAD);}
   for(const L of WIDE_H)for(let x=0;x<MW;x++){
     if(tileAt(x,L-1)===ROAD&&wideRow(L-1)&&toSide(tileAt(x,L-2))&&L-2>=0)set(x,L-2,SIDE);
     if(tileAt(x,L+2)===ROAD&&toSide(tileAt(x,L+3)))set(x,L+3,SIDE);}
@@ -301,7 +326,7 @@ function buildWalls(){WALLS.length=0;WALLT.clear();
       const i=y*MW+x;let l=WALLT.get(i);if(!l)WALLT.set(i,l=[]);l.push(w);}}}
 function softenShores(){ // buildings, footpaths and stalls right on the bank become a grass (river) or sand (sea) verge, so the bank can curve
   const hard=t=>t===BLD||t===SIDE||t===STALL||t===MARKET||t===CONT||t===TREE;
-  for(let y=1;y<MH-1;y++)for(let x=1;x<MW-1;x++){const i=y*MW+x,t=map[i];if(!hard(t)||(t===BLD&&part[i]>=9000))continue;
+  for(let y=1;y<MH-1;y++)for(let x=1;x<MW-1;x++){const i=y*MW+x,t=map[i];if(!hard(t)||(t===BLD&&part[i]>=9000&&part[i]<30000))continue;
     let sea=false,riv=false;for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)if(shoreWater(x+a,y+b)){if(isSea(x+a,y+b))sea=true;else riv=true;}
     if(sea||riv){map[i]=sea&&!riv?SAND:GRASS;part[i]=0;}}}
 const SHORE=new Map(),LANDC={[GRASS]:'#4f8a3c',[SAND]:'#e3cf98',[PARK]:'#64a04c',[FIELD]:'#a9c760',[TREE]:'#3f7a33'};
@@ -334,7 +359,7 @@ const roadEndsAtWater=(x,y,dx,dy)=>{const t=tileAt(x,y);if(!((t===ROAD||t===DROA
 const BLK_CACHE=new Map();
 // inner 2-lane roads: most neighbourhood blocks get a two-lane street through the middle (east-west 'h' or north-south 'v'), joined to the main roads at both ends
 const INNER=new Uint8Array(MW*MH); // 1 = east-west inner street, 2 = north-south
-function innerDir(bx,by,bt){if(by===1||(bt!=='bld'&&bt!=='village'&&bt!=='hillpara'))return null;return hash(bx,by,41)<0.5?'h':'v';}
+function innerDir(bx,by,bt){if(by===1||(bt!=='bld'&&bt!=='village'&&bt!=='hillpara'&&bt!=='colony'))return null;return hash(bx,by,41)<0.5?'h':'v';}
 function blockLayout(bx,by){const key=by*100+bx;let L=BLK_CACHE.get(key);if(L)return L;L=new Array(36).fill(-2);
   const r=hash(bx,by,6);if(r<0.12)for(let k=0;k<6;k++)L[k*6+2]=-1;else if(r<0.22)for(let k=0;k<6;k++)L[2*6+k]=-1; // galli
   let p=0;const free=(c,r_)=>c<6&&r_<6&&L[r_*6+c]===-2;
@@ -393,7 +418,21 @@ function genMap(){
     else if(isRoadLine(x,RL_X)||isRoadLine(y,RL_Y)) t=ROAD;
     else{
       const lx=(x-8)%10, ly=(y-8)%10, bx=(x-8)/10|0, by=(y-8)/10|0;
-      const ring=lx===0||lx===7||ly===0||ly===7;let idir=null;
+      const ring=lx===0||lx===7||ly===0||ly===7;let idir=null;const btD=blockType(bx,by,cx,cy),rail=by===1;
+      if(DENSE_K[btD]){
+        // bostee: rows of tin sheds back to back, 1-tile gallis between; colony: a 2-lane street through the middle and a galli across;
+        // pukur: houses round a pond with paths down to the ghat
+        const home=()=>{t=BLD;part[i]=30000+i;DENSE[i]=DENSE_K[btD];colr[i]=btD==='bostee'?19+(hash(x,y,32)<0.5?0:1):hash(x,y,79)*NROOF|0;};
+        const cx_=lx===0||lx===7,cy_=ly===0||ly===7;
+        if((cx_&&(ly<=1||ly>=6))||(cy_&&(lx<=1||lx>=6)))t=SIDE;    // open corners at the junctions so turning buses do not scrape the houses    // corners stay open (footpath) so turning buses don't scrape the houses
+        else if(rail&&(ly===3||ly===4))t=GRASS;                               // railway embankment
+        else if(btD==='bostee'||rail){if(rail?(ly===2||ly===5):ly===4)t=SIDE;else if(hash(x,y,80)<0.02)t=TREE;else home();} // one galli through the middle; the sheds behind are reached by narrow passages
+        else if(btD==='colony'){const d=innerDir(bx,by,'bld'),r=d==='h'?ly:lx,c=d==='h'?lx:ly;
+          if(r===3||r===4){t=ROAD;INNER[i]=d==='h'?1:2;}else if(c===3||((r===2||r===5)&&(c===0||c===7)))t=SIDE;else home();} // open corners where the street meets the main road
+        else{const pond=lx>=2&&lx<=5&&ly>=2&&ly<=5;
+          if(pond)t=(lx===2||lx===5)&&(ly===2||ly===5)?GRASS:WATER;else if(lx===3&&ly<2||ly===4&&lx>5)t=SIDE;else home();}
+      }
+      else{
       if(ring&&by!==1&&(((lx===0||lx===7)&&(ly===3||ly===4))||((ly===0||ly===7)&&(lx===3||lx===4))))idir=innerDir(bx,by,blockType(bx,by,cx,cy));
       if(ring&&idir&&((idir==='h'&&(lx===0||lx===7))||(idir==='v'&&(ly===0||ly===7)))){t=ROAD;INNER[i]=idir==='h'?1:2;}   // the inner street crosses the footpath
       else if(ring) t=SIDE;
@@ -451,6 +490,7 @@ function genMap(){
           if(p<0)t=SIDE;
           else{t=BLD;const id=(by*20+bx)*36+p+1;part[i]=id;colr[i]=hash(id,9,7)*NROOF|0;}
         }
+      }
       }
     }
     map[i]=t;
@@ -801,7 +841,7 @@ function updatePlayerCar(v){
   if(hb)v.speed*=0.95;
   if(v.speed>max)v.speed=Math.max(max,v.speed-0.25);
   if(v.speed<-max*0.45)v.speed=-max*0.45;
-  const ta=window.TAXIS;const steer=ta&&ta.on?(Math.abs(ta.x)<0.12?0:clamp((ta.x-Math.sign(ta.x)*0.12)/0.7,-1,1)):(rt?1:0)-(lf?1:0);
+  const ta=window.TAXIS;const steer=ta&&ta.on?(Math.abs(ta.x)<0.12?0:clamp((ta.x-Math.sign(ta.x)*0.12)/0.7,-1,1)):(rt?1:0)-(lf?1:0);v.steerIn=steer; // the cockpit steering wheel follows this
   if(v.type==='tank')v.a+=steer*0.03; // tanks turn on the spot
   else{const sf=v.type==='bike'?0.064:v.type==='rickshaw'?0.055:v.w>90?0.036:0.046;
     const da=steer*(hb?sf*1.5:sf)*clamp(v.speed/2.5,-1,1);
@@ -2498,7 +2538,15 @@ function drawTiles(x0,y0,x1,y1){
         ctx.fillStyle='rgba(255,255,255,.15)';ctx.fillRect(px+1,py+5,T-2,3);
         break;}
       case BLD:{
-        const id=part[i];ctx.fillStyle=ROOF[colr[i]];ctx.fillRect(px,py,T,T);
+        const id=part[i];
+        if(id>=30000){ // dense para: two small homes per tile, seen from above (tin sheds with ridges, or flat roofs with a tank)
+          const k=DENSE[i],hz=(y%10+2)%3===0||(y-8)%10===1||(y-8)%10===4||(y-8)%10===7; // which way the pair is split doesn't matter much from above
+          for(let s_=0;s_<2;s_++){const ax=px+s_*T/2,h_=hash(x*2+s_,y,81);
+            if(k===1){ctx.fillStyle=['#8f9aa3','#a0623d','#5d7f99','#7f8c6a','#b3b8bb'][h_*5|0];ctx.fillRect(ax+1,py+2,T/2-2,T-4);
+              ctx.fillStyle='rgba(0,0,0,.18)';for(let r=py+5;r<py+T-4;r+=5)ctx.fillRect(ax+1,r,T/2-2,1);ctx.fillStyle='rgba(255,255,255,.25)';ctx.fillRect(ax+1,py+T/2-1,T/2-2,2);}
+            else{ctx.fillStyle=ROOF[(colr[i]+s_*3)%NROOF]||'#c9b79c';ctx.fillRect(ax+1,py+1,T/2-2,T-2);ctx.fillStyle='rgba(0,0,0,.25)';ctx.fillRect(ax+1,py+T-5,T/2-2,4);
+              if(h_<0.5){ctx.fillStyle=h_<0.25?'#1d1d1d':'#2c6fbf';circle(ax+T/4,py+T/3,4);}}}
+          break;}ctx.fillStyle=ROOF[colr[i]];ctx.fillRect(px,py,T,T);
         if(part[(y-1)*MW+x]!==id){ctx.fillStyle='rgba(255,255,255,.2)';ctx.fillRect(px,py,T,3);}
         if(part[y*MW+x-1]!==id){ctx.fillStyle='rgba(255,255,255,.12)';ctx.fillRect(px,py,3,T);}
         if(part[y*MW+x+1]!==id){ctx.fillStyle='rgba(0,0,0,.22)';ctx.fillRect(px+T-6,py,6,T);}
