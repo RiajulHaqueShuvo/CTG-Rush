@@ -161,25 +161,30 @@ function boom(){tone(50,.6,'sawtooth',.2);tone(90,.4,'square',.08);}
 //  Bay of Bengal on the west and south, Port of Chittagong on the north-west coast, Shah Amanat Airport and
 //  Patenga Sea Beach on the west coast, the Karnaphuli river running down the middle and splitting around
 //  Sitakunda Park, the Chandgaon hills, Chittagong University and Hathazari on the east side.
-const T=48,MW=120,MH=72;
+const T=48,MW=160,MH=72; // map grew east (was 120 wide): a new district east of Hathazari Road, a bigger cantonment and the garments zone
 const GRASS=0,ROAD=1,SIDE=2,BLD=3,WATER=4,SAND=5,TREE=6,BRIDGE=7,PORT=8,CONT=9,PARK=10,RAIL=11,AIRPORT=12,STALL=13,MARKET=14,FIELD=15,DROAD=16,TUNNEL=17,ARMYT=18;
 const SOLID=[0,0,0,1,1,0,1,0,0,1,0,0,0,1,0,0,0,0,0];
 // Army base (Chattogram Cantonment) in the north-east hills, with an east-west airstrip for the jets
-const ARMY={x0:98,x1:117,y0:8,y1:15};
+const ARMY={x0:98,x1:137,y0:8,y1:25}; // north part: airstrip, hangar, helipad; south part: parade ground, barracks, mess, mosque, motor pool, HQ, firing range
+// garments zone (export processing zone): three factory sheds, office, canteen, loading yard, walled with gates
+const GARM={x0:128,x1:145,y0:28,y1:45};
 const DRIVE_OK=t=>t===ROAD||t===BRIDGE||t===TUNNEL||t===RAIL||t===DROAD;
 const RL_X=MW-3,RL_Y=MH-5; // last tile of the road grid
 const P_HOSP=9001,P_CRB=9002,P_TERM=9003,P_TOWER=9004,P_CLUB=9005,P_SCHOOL=9006,P_BARRACK=9007,P_HANGAR=9008,P_FIRE=9009,P_STAD=9010,P_CIRCUIT=9011,P_MAZAR=9012,P_CAMPUS=9013,P_POLICE=9014;
+const P_GARM_A=9015,P_GARM_B=9016,P_GARM_W=9017,P_GARM_O=9018,P_GARM_C=9019;            // garments: sewing halls A/B, warehouse, office, canteen
+const P_ARMY_B1=9020,P_ARMY_B2=9021,P_ARMY_B3=9022,P_MESS=9023,P_AMOSQ=9024,P_MOTOR=9025,P_AHQ=9026,P_HANGAR2=9027; // cantonment buildings
+const P_AHANGAR=9030,P_ARFF=9031,P_CARGO=9032;                                                 // airport: maintenance hangar, airport fire station, cargo shed
 const STALLC=['#e74c3c','#f1c40f','#2980b9','#27ae60','#e67e22','#8e44ad','#e84393'];
 function segDist(px,py,a,b){const dx=b[0]-a[0],dy=b[1]-a[1];const t=clamp(((px-a[0])*dx+(py-a[1])*dy)/(dx*dx+dy*dy),0,1);return Math.hypot(px-a[0]-dx*t,py-a[1]-dy*t);}
 function lineDist(x,y,L){let b=1e9;for(let k=0;k<L.length-1;k++)b=Math.min(b,segDist(x,y,L[k],L[k+1]));return b;}
 function lineX(y,L){for(let k=0;k<L.length-1;k++){const [x1,y1]=L[k],[x2,y2]=L[k+1];if(y<=y2||k===L.length-2)return x1+(x2-x1)*(y-y1)/(y2-y1);}}
 function inPoly(x,y,P){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const [xi,yi]=P[i],[xj,yj]=P[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c;}return c;}
 // mainland outline (tile coords); everything outside is the Bay of Bengal
-const LAND=[[17,-1],[16,6],[17,10],[19,14],[20,20],[21,26],[23,30],[24,36],[25,42],[27,48],[29,54],[32,58],[40,60],[52,60],[60,63],[70,63],[80,62],[95,63],[121,62],[121,-1]];
+const LAND=[[17,-1],[16,6],[17,10],[19,14],[20,20],[20,25],[13,28],[9.5,33],[9.5,41],[12,47],[20,50],[29,54],[32,58],[40,60],[52,60],[60,63],[70,63],[80,63],[87,67],[100,69],[MW+1,69],[MW+1,-1]];
 // Karnaphuli river: main channel and the eastern branch that wraps around Sitakunda Park
-const RIVER=[[69.5,-2],[70.5,10],[69.5,20],[67.6,30],[64.8,37],[60.8,43],[57.8,50],[55.8,57],[54.8,66]]; // centre moved a little east as the river got wider, so the city bank stays put
+const RIVER=[[69.5,-2],[70.5,10],[69.5,20],[67.6,30],[64.9,37],[61.4,43],[58.6,50],[56.6,57],[55.6,66]]; // centre moved a little east as the river got wider, so the city bank stays put
 const RIVER_E=[[63,38],[68,45],[72,52],[75,58],[77,66]];
-const riverHalf=y=>4.3+clamp((y-30)/36,0,1)*0.7,RIVER_EH=3.1; // half widths in tiles: the main river is ~30-34 m wide now (was ~22 m), the branch ~21 m
+const riverHalf=y=>5.2+clamp((y-30)/36,0,1)*0.5,RIVER_EH=3.6; // half widths in tiles: the main river is ~35-39 m wide (first ~22 m), the branch ~25 m
 // spline paths: the river centre lines and the coast are smoothed so the banks curve instead of zig-zagging
 function splinePts(P,n){const o=[];for(let k=0;k<P.length-1;k++){const a=P[Math.max(0,k-1)],b=P[k],c=P[k+1],d=P[Math.min(P.length-1,k+2)];
   for(let s=0;s<n;s++){const t=s/n,t2=t*t,t3=t2*t;o.push([0.5*(2*b[0]+(-a[0]+c[0])*t+(2*a[0]-5*b[0]+4*c[0]-d[0])*t2+(-a[0]+3*b[0]-3*c[0]+d[0])*t3),
@@ -197,8 +202,13 @@ function buildBridges(){BRID=new Int16Array(MW*MH).fill(-1);BRIDGES=[];
   for(let i=0;i<MW*MH;i++){if(map[i]!==BRIDGE||BRID[i]>=0)continue;const id=BRIDGES.length,b={x0:1e9,x1:-1,y0:1e9,y1:-1};const st=[i];BRID[i]=id;
     while(st.length){const k=st.pop(),x=k%MW,y=k/MW|0;b.x0=Math.min(b.x0,x);b.x1=Math.max(b.x1,x);b.y0=Math.min(b.y0,y);b.y1=Math.max(b.y1,y);
       for(const [dx,dy] of[[1,0],[-1,0],[0,1],[0,-1]]){const q=(y+dy)*MW+x+dx;if(x+dx<0||x+dx>=MW||y+dy<0||y+dy>=MH||map[q]!==BRIDGE||BRID[q]>=0)continue;BRID[q]=id;st.push(q);}}
-    b.X0=b.x0*T;b.X1=(b.x1+1)*T;b.R=Math.min(5*T,(b.X1-b.X0)*0.42);BRIDGES.push(b);}}
-function deckAt(b,px){const u=clamp(Math.min(px-b.X0,b.X1-px)/b.R,0,1);return DECK_H*u*u*(3-2*u);}
+    // approach ramps on land: the deck starts climbing up to 4 road tiles before the water, stopping short of any crossing road
+    const plain=x=>{if(isRoadLine(x,RL_X)||wideCol(x))return false;for(let y=b.y0;y<=b.y1;y++)if(tileAt(x,y)!==ROAD)return false;
+      return tileAt(x,b.y0-1)!==ROAD&&tileAt(x,b.y1+1)!==ROAD;};
+    b.aw=0;while(b.aw<4&&plain(b.x0-b.aw-1))b.aw++;b.ae=0;while(b.ae<4&&plain(b.x1+b.ae+1))b.ae++;
+    for(let y=b.y0;y<=b.y1;y++){for(let k=1;k<=b.aw;k++)BRID[y*MW+b.x0-k]=id;for(let k=1;k<=b.ae;k++)BRID[y*MW+b.x1+k]=id;}
+    b.X0=b.x0*T;b.X1=(b.x1+1)*T;b.S0=(b.x0-b.aw)*T;b.S1=(b.x1+1+b.ae)*T;b.R=Math.min(7*T,(b.S1-b.S0)*0.45);BRIDGES.push(b);}}
+function deckAt(b,px){const u=clamp(Math.min(px-b.S0,b.S1-px)/b.R,0,1);return DECK_H*u*u*(3-2*u);}
 function deckY(px,py){if(!BRID)return 0;const tx=Math.floor(px/T),ty=Math.floor(py/T);if(tx<0||ty<0||tx>=MW||ty>=MH)return 0;const id=BRID[ty*MW+tx];return id<0?0:deckAt(BRIDGES[id],px);}
 function deckPitch(px,py,a){const d=deckY(px+4,py)-deckY(px-4,py);return d?Math.atan(d/8*Math.cos(a)):0;}
 function bridgeLowTile(tx,ty){const id=BRID?BRID[ty*MW+tx]:-1;if(id<0)return false;const b=BRIDGES[id];return Math.min(deckAt(b,tx*T),deckAt(b,(tx+1)*T))<BOAT_CLEAR;}
@@ -207,9 +217,10 @@ const peninsula=(x,y)=>y>38&&x>riverX(y)&&x<riverEX(y);
 // port piers sticking out into the bay
 const PIERS=[[11,18,7,8],[11,19,12,13],[12,20,17,18]];
 // Shah Amanat International Airport on the west coast; runway runs along the shore
-const AIR={x0:24,x1:35,y0:30,y1:42};
-const RWY={a:[26.6,41.4],b:[29.6,30.8],w:2.4}; // runway about 8 m wide
-const TERM={x0:32,x1:34,y0:34,y1:37},TOWER={x:31,y:39};
+const AIR={x0:10,x1:35,y0:28,y1:47};                       // on the bigger Patenga peninsula
+const RWY={a:[13.6,46],b:[25,28.8],w:2.6};                  // runway ~70 m long, ~9 m wide (02/20)
+const TERM={x0:29,x1:34,y0:32,y1:39},TOWER={x:31,y:43};      // terminal with 3 jet bridges on its west side, control tower south of it
+const AHANGAR={x0:18,x1:22,y0:44,y1:46},ARFF={x0:24,x1:26,y0:40,y1:41},CARGO={x0:29,x1:32,y0:28,y1:29};
 // diagonal roads (smooth, drawn on top); na/nb are the road-grid intersections they join
 const DROADS=[{n:'HATHAZARI ROAD',a:[77,37],b:[107,57],na:[7,3],nb:[10,5]}];
 // named grid roads: [name, where to put the label on the big map]
@@ -242,7 +253,9 @@ const BLOCK_TYPES={
 function blockType(bx,by,cx,cy){
   if(peninsula(cx,cy))return'forest';                               // Sitakunda Park
   const named=BLOCK_TYPES[bx+','+by];if(named)return named;
-  if(eastBank(cx,cy)){if(cx>84&&cy<40&&(cx>104||hash(bx,by,8)<0.35))return bx>=10?'hill':'hillpara'; /* hillpara: houses among the trees on the hills, with a street through */if(cy>56)return'village';return hash(bx,by,1)<0.1?'park':'bld';}
+  if(eastBank(cx,cy)){
+    if(bx>=11){if(by===0)return'hill';if(cy>56)return'village';return hash(bx,by,1)<0.06?'park':'bld';} // the new east district: dense neighbourhoods
+    if(cx>84&&cy<40&&(cx>104||hash(bx,by,8)<0.35))return'hillpara'; /* hillpara: houses among the trees on the hills, with a street through */if(cy>56)return'village';return hash(bx,by,1)<0.1?'park':'bld';}
   return hash(bx,by,1)<0.05?'park':'bld';
 }
 // main roads are 4 lanes wide: the old footpaths become the outer lanes and new footpaths are cut from the blocks
@@ -280,9 +293,11 @@ const WALLS=[],WALLT=new Map();
 function buildWalls(){WALLS.length=0;WALLT.clear();
   const inArmy=(x,y)=>x>=ARMY.x0&&x<=ARMY.x1&&y>=ARMY.y0&&y<=ARMY.y1;
   const inAir=(x,y)=>x>=AIR.x0&&x<=AIR.x1&&y>=AIR.y0&&y<=AIR.y1&&tileAt(x,y)!==WATER&&tileAt(x,y)!==SAND;
-  const gate=(army,x,y,dx,dy)=>army?((dy===1&&x>=107&&x<=108)||(dx===-1&&y>=11&&y<=12)):((dy===-1&&x>=26&&x<=31)||(dx===1&&y>=38&&y<=39));
-  for(const [army,inR] of[[true,inArmy],[false,inAir]])for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){if(!inR(x,y))continue;
-    for(const [dx,dy] of[[1,0],[-1,0],[0,1],[0,-1]]){if(inR(x+dx,y+dy)||gate(army,x,y,dx,dy))continue;const w={x,y,dx,dy,army};WALLS.push(w);
+  const inGarm=(x,y)=>x>=GARM.x0&&x<=GARM.x1&&y>=GARM.y0&&y<=GARM.y1;
+  const roadIn=(x,y,dx,dy)=>DRIVE_OK(tileAt(x+dx,y+dy))&&(dx?(isRoadLine(y,RL_Y)||wideRow(y)):(isRoadLine(x,RL_X)||wideCol(x))); // a road that runs straight into the wall here
+  const gate=(army,x,y,dx,dy,air)=>air?(dx===1&&roadIn(x,y,dx,dy)):roadIn(x,y,dx,dy);
+  for(const [army,inR,air] of[[true,inArmy,false],[false,inAir,true],[true,inGarm,false]])for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){if(!inR(x,y))continue;
+    for(const [dx,dy] of[[1,0],[-1,0],[0,1],[0,-1]]){if(inR(x+dx,y+dy)||gate(army,x,y,dx,dy,air))continue;const w={x,y,dx,dy,army:army&&inR===inArmy,garm:inR===inGarm};WALLS.push(w);
       const i=y*MW+x;let l=WALLT.get(i);if(!l)WALLT.set(i,l=[]);l.push(w);}}}
 function softenShores(){ // buildings, footpaths and stalls right on the bank become a grass (river) or sand (sea) verge, so the bank can curve
   const hard=t=>t===BLD||t===SIDE||t===STALL||t===MARKET||t===CONT||t===TREE;
@@ -340,13 +355,37 @@ function genMap(){
     else if(y===RAIL_ROW+1&&STATIONS.some(s=>Math.abs(cx-s.x/T)<=4.5)) t=SIDE; // platforms
     else if(y<=5||x>=MW-2) t=TREE;
     else if(x>=ARMY.x0&&x<=ARMY.x1&&y>=ARMY.y0&&y<=ARMY.y1){
-      if(x>=59+ax&&x<=62+ax&&y<=9){t=BLD;part[i]=P_BARRACK;colr[i]=22;}   // barracks
-      else if(x>=70+ax&&x<=75+ax&&y<=9){t=BLD;part[i]=P_HANGAR;colr[i]=23;} // hangar
+      const inR=(a,b,c,d)=>x>=a&&x<=b&&y>=c&&y<=d,bl=(id,c)=>{t=BLD;part[i]=id;colr[i]=c;};
+      if(inR(59+ax,62+ax,8,9))bl(P_BARRACK,22);              // guard barracks by the airstrip
+      else if(inR(70+ax,75+ax,8,9))bl(P_HANGAR,23);          // jet hangar
+      else if(inR(118,121,8,9))bl(P_HANGAR2,23);            // second hangar
+      else if(inR(112,119,16,17))bl(P_ARMY_B1,22);           // three long barrack blocks
+      else if(inR(112,119,19,20))bl(P_ARMY_B2,22);
+      else if(inR(112,119,22,23))bl(P_ARMY_B3,22);
+      else if(inR(99,103,24,25))bl(P_MESS,26);               // officers' mess
+      else if(inR(105,106,24,25))bl(P_AMOSQ,26);             // cantonment mosque
+      else if(inR(122,129,16,17))bl(P_MOTOR,23);             // motor pool sheds
+      else if(inR(122,125,21,23))bl(P_AHQ,22);               // headquarters
+      else if(y>=16&&inR(130,137,16,25)&&(x===130||x===137)&&y>=17)t=TREE; // trees round the firing range
       else t=ARMYT;
     }
+    else if(x>=GARM.x0&&x<=GARM.x1&&y>=GARM.y0&&y<=GARM.y1){
+      const inR=(a,b,c,d)=>x>=a&&x<=b&&y>=c&&y<=d,bl=(id,c)=>{t=BLD;part[i]=id;colr[i]=c;};
+      if(inR(130,141,29,32))bl(P_GARM_A,14);                 // sewing hall A (5 storeys)
+      else if(inR(130,141,35,38))bl(P_GARM_B,14);            // sewing hall B
+      else if(inR(130,141,41,43))bl(P_GARM_W,25);            // finished-goods warehouse
+      else if(inR(143,145,29,31))bl(P_GARM_O,16);            // office (glass)
+      else if(inR(143,145,35,38))bl(P_GARM_C,12);            // canteen + day care
+      else if((x===128||x===145)&&(y===40||y===44||y===33))t=TREE;
+      else t=PORT;                                           // paved yard: trucks, staff buses, workers
+    }
     else if(x>=AIR.x0&&x<=AIR.x1&&y>=AIR.y0&&y<=AIR.y1){
-      if(x>=TERM.x0&&x<=TERM.x1&&y>=TERM.y0&&y<=TERM.y1){t=BLD;part[i]=P_TERM;colr[i]=14;}
+      const inR=(a,b,c,d)=>x>=a&&x<=b&&y>=c&&y<=d;
+      if(inR(TERM.x0,TERM.x1,TERM.y0,TERM.y1)){t=BLD;part[i]=P_TERM;colr[i]=14;}
       else if(x===TOWER.x&&y===TOWER.y){t=BLD;part[i]=P_TOWER;colr[i]=15;}
+      else if(inR(AHANGAR.x0,AHANGAR.x1,AHANGAR.y0,AHANGAR.y1)){t=BLD;part[i]=P_AHANGAR;colr[i]=23;}
+      else if(inR(ARFF.x0,ARFF.x1,ARFF.y0,ARFF.y1)){t=BLD;part[i]=P_ARFF;colr[i]=24;}
+      else if(inR(CARGO.x0,CARGO.x1,CARGO.y0,CARGO.y1)){t=BLD;part[i]=P_CARGO;colr[i]=25;}
       else t=AIRPORT;
     }
     else if(y>=38&&y<=60&&x<45&&(isSea(x-1,y)||isSea(x-2,y)||isSea(x-3,y)||isSea(x,y+1)||isSea(x,y+2))) t=SAND; // Patenga Sea Beach
@@ -428,17 +467,27 @@ function shoreX(y){let x=Math.floor(riverX(y+.5));while(x>3&&[WATER,TUNNEL,BRIDG
 // road graph: intersections of the grid, joined where the road really exists (bridges, diagonal roads)
 const NI=Math.floor((RL_X-6)/10)+1,NJ=Math.floor((RL_Y-6)/10)+1;
 const nodePos=(i,j)=>({x:(7+10*i)*T,y:(7+10*j)*T});
-let ADJ=[],NODES=[];
+// nodes are [i,j]; grid crossings have whole numbers, the ends of the inner neighbourhood streets sit half way along a grid road (j or i ends in .5)
+let GRAPH=new Map(),NODES=[];const nkey=(i,j)=>i+','+j;
 function buildRoadGraph(){
-  ADJ=[];for(let i=0;i<NI;i++){ADJ[i]=[];for(let j=0;j<NJ;j++)ADJ[i][j]=[];}
+  GRAPH=new Map();const link=(a,b)=>{for(const [p,q] of[[a,b],[b,a]]){const k=nkey(p[0],p[1]);let l=GRAPH.get(k);if(!l)GRAPH.set(k,l=[]);if(!l.some(n=>n[0]===q[0]&&n[1]===q[1]))l.push([q[0],q[1]]);}};
   const ok=(x0,y0,x1,y1)=>{for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(!DRIVE_OK(tileAt(x,y)))return false;return true;};
+  const gridH=new Set(),gridV=new Set(); // existing grid roads: 'i,j' means (i,j)-(i+1,j) or (i,j)-(i,j+1)
   for(let i=0;i<NI;i++)for(let j=0;j<NJ;j++){const X=6+10*i,Y=6+10*j;
-    if(i+1<NI&&ok(X,Y,X+11,Y+1)){ADJ[i][j].push([i+1,j]);ADJ[i+1][j].push([i,j]);}
-    if(j+1<NJ&&ok(X,Y,X+1,Y+11)){ADJ[i][j].push([i,j+1]);ADJ[i][j+1].push([i,j]);}}
-  for(const d of DROADS){const [a,b]=d.na,[c,e]=d.nb;ADJ[a][b].push([c,e]);ADJ[c][e].push([a,b]);}
-  NODES=[];for(let i=0;i<NI;i++)for(let j=0;j<NJ;j++)if(ADJ[i][j].length)NODES.push([i,j]);
+    if(i+1<NI&&ok(X,Y,X+11,Y+1))gridH.add(nkey(i,j));if(j+1<NJ&&ok(X,Y,X+1,Y+11))gridV.add(nkey(i,j));}
+  // inner streets: keep the ones whose both ends meet an existing grid road and whose tiles are all road
+  const splitV=new Map(),splitH=new Map(),inner=[];const addSplit=(m,k,f)=>{let l=m.get(k);if(!l)m.set(k,l=[]);if(!l.includes(f))l.push(f);};
+  for(let by=0;by<NJ;by++)for(let bx=0;bx<NI;bx++){const x0=8+10*bx,y0=8+10*by;if(x0+7>=MW||y0+7>=MH)continue;
+    const h=INNER[(y0+3)*MW+x0]===1&&INNER[(y0+3)*MW+x0+7]===1,v=INNER[y0*MW+x0+3]===2&&INNER[(y0+7)*MW+x0+3]===2;
+    if(h&&ok(x0,y0+3,x0+7,y0+4)&&gridV.has(nkey(bx,by))&&gridV.has(nkey(bx+1,by))){inner.push([[bx,by+.5],[bx+1,by+.5]]);addSplit(splitV,nkey(bx,by),by+.5);addSplit(splitV,nkey(bx+1,by),by+.5);}
+    if(v&&ok(x0+3,y0,x0+4,y0+7)&&gridH.has(nkey(bx,by))&&gridH.has(nkey(bx,by+1))){inner.push([[bx+.5,by],[bx+.5,by+1]]);addSplit(splitH,nkey(bx,by),bx+.5);addSplit(splitH,nkey(bx,by+1),bx+.5);}}
+  for(const k of gridH){const [i,j]=k.split(',').map(Number);const pts=[i,...(splitH.get(k)||[]).sort((a,b)=>a-b),i+1];for(let n=0;n<pts.length-1;n++)link([pts[n],j],[pts[n+1],j]);}
+  for(const k of gridV){const [i,j]=k.split(',').map(Number);const pts=[j,...(splitV.get(k)||[]).sort((a,b)=>a-b),j+1];for(let n=0;n<pts.length-1;n++)link([i,pts[n]],[i,pts[n+1]]);}
+  for(const [a,b] of inner)link(a,b);
+  for(const d of DROADS)link(d.na,d.nb);
+  NODES=[...GRAPH.keys()].map(k=>k.split(',').map(Number));
 }
-function neighbors(i,j){return(ADJ[i]&&ADJ[i][j])?ADJ[i][j]:[];}
+function neighbors(i,j){return GRAPH.get(nkey(i,j))||[];}
 function nearestNode(p){let best=[0,0],bd=1e18;for(const n of NODES){const q=nodePos(n[0],n[1]);const d=(q.x-p.x)**2+(q.y-p.y)**2;if(d<bd){bd=d;best=n;}}return best;}
 function bfsNext(s,g){
   if(s[0]===g[0]&&s[1]===g[1])return null;
@@ -461,7 +510,8 @@ const LANDMARKS=[
   {n:'GEC Circle',...lmAt(4,3)},
   {n:'New Market',...lmAt(4,4)},
   {n:'Fire Service Station',x:41.5*T,y:55.5*T},
-  {n:'Shah Amanat Airport',x:35.5*T,y:33.5*T},
+  {n:'Shah Amanat Airport',x:35.5*T,y:36.5*T},
+  {n:'Bornoayan Garments (EPZ)',x:146.5*T,y:36.5*T},
   {n:'Patenga Sea Beach',x:0,y:50.5*T,beach:true},
   {n:'Chittagong Station',x:30.5*T,y:(RAIL_ROW+1.5)*T},
   {n:'Highways Station',x:41.5*T,y:(RAIL_ROW+1.5)*T},
@@ -515,7 +565,13 @@ const RWY_DIR=(()=>{const dx=RWY.b[0]-RWY.a[0],dy=RWY.b[1]-RWY.a[1],l=Math.hypot
 const SPECIALS=[
   {type:'plane',x:(RWY.a[0]+RWY_DIR[0])*T,y:(RWY.a[1]+RWY_DIR[1])*T,a:Math.atan2(RWY_DIR[1],RWY_DIR[0])}, // runway, south end
   {type:'boat',x:0,y:30.5*T,shoreY:30,a:-Math.PI/2},{type:'boat',x:0,y:48.5*T,shoreY:48,a:-Math.PI/2}, // on the Karnaphuli
-  {type:'boat',x:21*T,y:44*T,a:Math.PI/2},                                                   // Bay of Bengal, off Patenga
+  {type:'boat',x:6*T,y:44*T,a:Math.PI/2},                                                    // Bay of Bengal, off Patenga
+  {type:'plane',x:25.7*T,y:33.4*T,a:0,color:'#f4f4f4'},{type:'plane',x:25.7*T,y:36.9*T,a:0,color:'#f4f4f4'}, // airliners at the jet bridges
+  {type:'firetruck',x:25*T,y:42.6*T,a:-Math.PI/2},                                           // airport fire station (ARFF)
+  {type:'truck',x:123*T,y:18.6*T,a:0,color:'#4b5320'},{type:'truck',x:125.6*T,y:18.6*T,a:0,color:'#4b5320'},{type:'truck',x:128.2*T,y:18.6*T,a:0,color:'#4b5320'}, // army motor pool
+  {type:'tank',x:110*T,y:21*T,a:0},                                                          // tank on show by the parade ground
+  {type:'truck',x:132*T,y:44.5*T,a:0,color:'#1e5aa8'},{type:'truck',x:135*T,y:44.5*T,a:0,color:'#1e5aa8'},{type:'truck',x:138*T,y:44.5*T,a:0,color:'#e8e8e8'}, // garments: covered vans at the warehouse
+  {type:'bus',x:131.5*T,y:39.8*T,a:0,color:'#f4b400'},{type:'bus',x:136*T,y:39.8*T,a:0,color:'#f4b400'},   // staff buses
   {type:'bike',x:36.4*T,y:38.4*T,a:-Math.PI/2},{type:'rickshaw',x:39.5*T,y:37.6*T,a:0},        // Agrabad
   {type:'ambulance',x:47.5*T,y:12*T,a:Math.PI/2},                                            // CMCH
   {type:'police',x:50.9*T,y:42.45*T,a:0},{type:'police',x:53.1*T,y:42.45*T,a:0},{type:'police',x:51.9*T,y:43.5*T,a:Math.PI}, // Kotwali Thana yard (police missions)
@@ -552,7 +608,7 @@ function placeOnShore(){
 }
 function ensureSpecials(force){
   for(const s of SPECIALS){if(s.v&&vehicles.includes(s.v))continue;if(!force&&Math.hypot(s.x-player.x,s.y-player.y)<700)continue;
-    const v=makeVehicle(s.type,s.x,s.y,s.a);v.keep=true;if(s.station)v.home={x:s.x,y:s.y,a:s.a};if(s.price){v.forSale=s.price;v.fuel=100;}vehicles.push(v);s.v=v;}
+    const v=makeVehicle(s.type,s.x,s.y,s.a);v.keep=true;if(s.color)v.color=s.color;if(s.station)v.home={x:s.x,y:s.y,a:s.a};if(s.price){v.forSale=s.price;v.fuel=100;}vehicles.push(v);s.v=v;}
 }
 const train={pos:STATIONS[0].x,dir:1,speed:0,stopT:240,next:1};
 function trainCars(){const out=[];for(let k=0;k<N_CARS;k++)out.push({x:train.pos+train.dir*(TRAIN_LEN/2-CAR_LEN/2-k*(CAR_LEN+CAR_GAP)),y:RAIL_CY,loco:k===0});return out;}
@@ -1129,7 +1185,7 @@ function driveFactor(v){
 }
 
 // ================= Rush-hour traffic jams =================
-const JAM_NODES=[[4,3],[4,4]];let rush=false;
+let rush=false;
 const isRush=()=>{const h=gameMin/60;return(h>=8&&h<10)||(h>=17&&h<19.5);};
 function trafficFactor(v){
   let f=1;if(rush)for(const [i,j] of JAM_NODES)if(dist(v,nodePos(i,j))<650)f=0.3;
@@ -1943,8 +1999,8 @@ function updateTouchAction(){
 }
 // road-distance field towards any point (BFS over the road graph)
 function fieldFrom(p){
-  const g=nearestNode(p);const D=new Array(NI*NJ).fill(1e9);D[g[0]*NJ+g[1]]=0;const q=[g];
-  while(q.length){const c=q.shift();const dc=D[c[0]*NJ+c[1]];for(const n of neighbors(c[0],c[1])){const k=n[0]*NJ+n[1];if(D[k]>dc+1){D[k]=dc+1;q.push(n);}}}
+  const g=nearestNode(p);const D=new Map([[nkey(g[0],g[1]),0]]);const q=[g];
+  while(q.length){const c=q.shift();const dc=D.get(nkey(c[0],c[1]));for(const n of neighbors(c[0],c[1])){const k=nkey(n[0],n[1]);if(!(D.get(k)<=dc+1)){D.set(k,dc+1);q.push(n);}}}
   return D;
 }
 // true when the road just ahead is a level crossing and a train is close
@@ -2008,19 +2064,18 @@ function updateTrain(){
 let DF=null,DFframe=-1;
 function distField(){
   if(DFframe===frame)return DF;DFframe=frame;
-  const g=nearestNode(player.car||player);DF=new Array(NI*NJ).fill(1e9);DF[g[0]*NJ+g[1]]=0;const q=[g];
-  while(q.length){const c=q.shift();const dc=DF[c[0]*NJ+c[1]];for(const n of neighbors(c[0],c[1])){const k=n[0]*NJ+n[1];if(DF[k]>dc+1){DF[k]=dc+1;q.push(n);}}}
+  const g=nearestNode(player.car||player);DF=new Map([[nkey(g[0],g[1]),0]]);const q=[g];
+  while(q.length){const c=q.shift();const dc=DF.get(nkey(c[0],c[1]));for(const n of neighbors(c[0],c[1])){const k=nkey(n[0],n[1]);if(!(DF.get(k)<=dc+1)){DF.set(k,dc+1);q.push(n);}}}
   return DF;
 }
 function copGoal(v,tgt,D=distField()){
   let best=null,bs=1e9;
-  for(let i=0;i<NI;i++)for(let j=0;j<NJ;j++){
+  for(const [i,j] of NODES){const Dk=D.has(nkey(i,j))?D.get(nkey(i,j)):1e9;
     const p=nodePos(i,j);const dx=Math.abs(p.x-v.x),dy=Math.abs(p.y-v.y);const d=Math.hypot(dx,dy);
-    if(!neighbors(i,j).length)continue;
-    if(d<1.4*T){if(D[i*NJ+j]===0)return{x:tgt.x,y:tgt.y};continue;}
+    if(d<1.4*T){if(Dk===0)return{x:tgt.x,y:tgt.y};continue;}
     if(d>10.6*T||(dx>1.5*T&&dy>1.5*T))continue;
     if(SOLID[tileAtP((p.x+v.x)/2,(p.y+v.y)/2)])continue;
-    const s=d/(10*T)+D[i*NJ+j];if(s<bs){bs=s;best=p;}
+    const s=d/(10*T)+Dk;if(s<bs){bs=s;best=p;}
   }
   return best||{x:tgt.x,y:tgt.y};
 }
@@ -2042,19 +2097,26 @@ function updatePolice(v){
 // ================= Traffic signals =================
 // every signal in the city runs on one shared timer: east-west green, yellow, all red, then north-south
 const SIG_G=600,SIG_Y=120,SIG_R=60,SIG_C=2*(SIG_G+SIG_Y+SIG_R);
+const JAM_NODES=[[4,3],[4,4]];
 let SIGNALS=new Set(),COPS=new Set(),sigInside=null; // COPS: crossings with no lights where a traffic police officer on a stand waves the traffic through
 function sigState(axis){let t=frame%SIG_C;if(axis==='v')t=(t+SIG_C-(SIG_G+SIG_Y+SIG_R))%SIG_C;return t<SIG_G?'g':t<SIG_G+SIG_Y?'y':'r';}
 // half the width of the road you cross when you drive along `axis` into crossing (i,j)
 const crossHalf=(axis,i,j)=>axis==='h'?(WIDE_V.includes(6+10*i)?2*T:T):(WIDE_H.includes(6+10*j)?2*T:T);
 function initSignals(){SIGNALS=new Set();
-  for(const [i,j] of NODES){const X=6+10*i,Y=6+10*j,p=nodePos(i,j);
+  for(const [i,j] of NODES){const X=6+10*i,Y=6+10*j,p=nodePos(i,j);if(i%1||j%1)continue; // inner-street ends get no lights
     if(neighbors(i,j).length<3||southBank(p.x/T,p.y/T))continue;
     if(tileAt(X,Y)!==ROAD||tileAt(X+1,Y+1)!==ROAD||tileAt(X,Y+1)!==ROAD)continue;
     const main=WIDE_V.includes(X)||WIDE_H.includes(Y);if(!main&&hash(i,j,401)>0.45)continue;
     SIGNALS.add(i+','+j);}
-  COPS=new Set();
-  for(const [i,j] of NODES){const key=i+','+j,X=6+10*i,Y=6+10*j;if(SIGNALS.has(key)||neighbors(i,j).length<3)continue;
-    if(tileAt(X,Y)!==ROAD||tileAt(X+1,Y+1)!==ROAD||tileAt(X,Y+1)!==ROAD||tileAt(X+1,Y)!==ROAD)continue;if(hash(i,j,402)<0.35)COPS.add(key);}}
+  // traffic police only where jams build up (half as many as before): score every crossing without lights by how busy it is
+  COPS=new Set();const cand=[];
+  for(const [i,j] of NODES){const key=i+','+j,X=6+10*i,Y=6+10*j;if(i%1||j%1)continue;if(SIGNALS.has(key)||neighbors(i,j).length<3)continue;
+    if(tileAt(X,Y)!==ROAD||tileAt(X+1,Y+1)!==ROAD||tileAt(X,Y+1)!==ROAD||tileAt(X+1,Y)!==ROAD)continue;
+    const p=nodePos(i,j);let sc=neighbors(i,j).length*2+(WIDE_V.includes(X)?3:0)+(WIDE_H.includes(Y)?3:0);           // big crossings of main roads
+    if(BRIDGES.some(b=>Y>=b.y0-1&&Y<=b.y1&&Math.min(Math.abs(X-b.x0),Math.abs(X-b.x1))<14))sc+=3;                // traffic coming off a bridge
+    sc+=Math.min(4,LANDMARKS.filter(l=>Math.hypot(l.x-p.x,l.y-p.y)<12*T).length*2);                              // markets, stations, factory gates
+    if(JAM_NODES.some(([a,b])=>a===i&&b===j))sc+=5;cand.push([sc+hash(i,j,402)*0.5,key]);}
+  cand.sort((a,b)=>b[0]-a[0]);for(const [,k] of cand.slice(0,7))COPS.add(k);}
 const ctrlAt=key=>SIGNALS.has(key)||COPS.has(key);
 const EXEMPT_RED=new Set(['police','ambulance','firetruck','tank','boat','plane','jet','heli']);
 // you drove into a signalled crossing on red: a fine from the traffic camera, or a star if police see it
@@ -2224,7 +2286,7 @@ function busted(){
 }
 function clearPolice(){for(let i=vehicles.length-1;i>=0;i--){if(vehicles[i].ai==='police')vehicles.splice(i,1);}}
 function spawnCop(){
-  for(let k=0;k<40;k++){const i=R()*NI|0,j=R()*NJ|0;const p=nodePos(i,j);const d=Math.hypot(p.x-player.x,p.y-player.y);
+  for(let k=0;k<40;k++){const [i,j]=pick(NODES);const p=nodePos(i,j);const d=Math.hypot(p.x-player.x,p.y-player.y);
     if(d<900||d>1800)continue;const v=makeVehicle('police',p.x,p.y,Math.atan2(player.y-p.y,player.x-p.x));v.ai='police';vehicles.push(v);return;}
 }
 function managePolice(){
@@ -2509,6 +2571,13 @@ function drawPlaces(inView,x0,y0,x1,y1){
     ctx.save();ctx.translate(len-T*1.1,0);ctx.rotate(-Math.PI/2);ctx.fillText('20',0,8);ctx.restore();
     ctx.fillStyle=(frame>>5)%2?'#9fe1ff':'#5dade2';for(let k=0;k<=len;k+=T)for(const s of[-1,1])circle(k,s*(w/2+5),2.2);
     ctx.restore();
+    // taxiway from the middle of the runway to a big apron in front of the terminal, with stand markings; car park and labels
+    {const m=[(RWY.a[0]+RWY.b[0])/2,(RWY.a[1]+RWY.b[1])/2];ctx.fillStyle='#5b5e66';ctx.fillRect(m[0]*T,(m[1]-0.6)*T,(TERM.x0-3.4-m[0])*T,1.2*T);
+      ctx.fillRect((TERM.x0-4)*T,(TERM.y0-1)*T,3.4*T,(TERM.y1-TERM.y0+3)*T);ctx.fillStyle='rgba(255,210,0,.85)';ctx.fillRect(m[0]*T,m[1]*T-1,(TERM.x0-3.4-m[0])*T,2);
+      for(let k=0;k<3;k++){const sy=(TERM.y0+0.9+k*3.5)*T;ctx.fillRect((TERM.x0-4)*T,sy-1,3.4*T,2);ctx.beginPath();ctx.arc((TERM.x0-0.8)*T,sy,6,0,7);ctx.fill();}
+      ctx.fillStyle='#3d3f45';ctx.fillRect(32.2*T,40.2*T,3.6*T,6.6*T);ctx.fillStyle='rgba(255,255,255,.6)';for(let r=0;r<6;r++)for(const cx of[32.4,34.1])ctx.fillRect(cx*T,(40.6+r*1.05)*T,1.5*T,1.5);
+      roofText('CAR PARK',34*T,46.6*T,11,'#fff');roofText('CARGO',(CARGO.x0+CARGO.x1+1)/2*T,(CARGO.y0+1.2)*T,12,'#333');roofText('HANGAR',(AHANGAR.x0+AHANGAR.x1+1)/2*T,(AHANGAR.y0+1.7)*T,14,'#2b2f33');
+      roofText('AIRPORT FIRE',(ARFF.x0+ARFF.x1+1)/2*T,(ARFF.y0+1.2)*T,10,'#fff');}
     // apron beside the terminal
     ctx.fillStyle='#6e717a';ctx.fillRect((TERM.x0-1.6)*T,(TERM.y0-0.4)*T,1.6*T,(TERM.y1-TERM.y0+1.8)*T);
     ctx.strokeStyle='rgba(255,210,0,.8)';ctx.lineWidth=2;for(let k=0;k<3;k++)ctx.strokeRect((TERM.x0-1.45)*T,(TERM.y0-0.2+k*1.5)*T,1.3*T,1.3*T);
@@ -2583,6 +2652,22 @@ function drawPlaces(inView,x0,y0,x1,y1){
     roofText('CHATTOGRAM CANTONMENT',(60.9+AX)*T,8.9*T,12,'#e8f0d8');roofText('ARMY BASE',(60.9+AX)*T,9.6*T,12,'#e8f0d8');
     roofText('HANGAR',(72.9+AX)*T,9.2*T,15,'#2b2f33');
     ctx.font='bold 12px Segoe UI, sans-serif';ctx.fillStyle='#e8f0d8';ctx.textAlign='center';ctx.fillText('AIRSTRIP — jets take off here',(68+AX)*T,11*T-4);
+    // parade ground (white lines on red earth), firing range lanes, labels on the big buildings
+    ctx.fillStyle='#b9865a';ctx.fillRect(100.3*T,17.3*T,9.4*T,5.4*T);ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=3;ctx.strokeRect(100.6*T,17.6*T,8.8*T,4.8*T);
+    ctx.lineWidth=1.5;for(let k=1;k<6;k++){ctx.beginPath();ctx.moveTo((100.6+k*1.47)*T,17.6*T);ctx.lineTo((100.6+k*1.47)*T,22.4*T);ctx.stroke();}
+    roofText('PARADE GROUND',105*T,20.3*T,15,'#fff');
+    ctx.fillStyle='#8d7b57';ctx.fillRect(131*T,17*T,6*T,8*T);ctx.fillStyle='rgba(255,255,255,.7)';for(let k=0;k<=6;k++)ctx.fillRect(131*T,(17+k*1.33)*T,6*T,2);
+    ctx.fillStyle='#6d5a3a';ctx.fillRect(136*T,17*T,1*T,8*T);roofText('FIRING RANGE',133.5*T,16.6*T,12,'#e8f0d8');
+    roofText('BARRACKS',116*T,17.2*T,13,'#e8f0d8');roofText('BARRACKS',116*T,20.2*T,13,'#e8f0d8');roofText('BARRACKS',116*T,23.2*T,13,'#e8f0d8');
+    roofText("OFFICERS' MESS",101.5*T,25.2*T,11,'#3b2f2a');roofText('MOTOR POOL',126*T,17.2*T,12,'#e8f0d8');roofText('HQ',124*T,22.6*T,16,'#e8f0d8');
+  }
+  // ---- Bornoayan Garments (export processing zone) ----
+  if(near((GARM.x0+GARM.x1)/2,(GARM.y0+GARM.y1)/2,14)){
+    roofText('BORNOAYAN GARMENTS LTD.',136*T,31.2*T,22,'#1b3d6e');roofText('SEWING HALL A',136*T,32.4*T,11,'#1b3d6e');
+    roofText('SEWING HALL B',136*T,37.2*T,13,'#1b3d6e');roofText('FINISHED GOODS WAREHOUSE',136*T,42.6*T,13,'#333');
+    roofText('OFFICE',144.5*T,30.6*T,11,'#fff');roofText('CANTEEN',144.5*T,37*T,11,'#333');
+    ctx.strokeStyle='rgba(255,210,0,.8)';ctx.lineWidth=2;for(let k=0;k<4;k++)ctx.strokeRect((130.6+k*3)*T,44.05*T,2.6*T,0.9*T); // loading bays
+    for(let k=0;k<2;k++)ctx.strokeRect((129.8+k*4.5)*T,39.25*T,3.6*T,1.1*T);                                                  // staff bus bays
   }
   // ---- Kotwali Thana (police station): block (4,3) ----
   if(near(52,41,6)){
@@ -2935,7 +3020,7 @@ function mapLabel(txt,a,b,size,col,bg=true){
 // icons for the famous places
 const PLACE_ICON={'Port of Chittagong':'⚓','Shah Amanat Airport':'✈️','Patenga Sea Beach':'⛱️','Zillur Rahman Stadium':'🏟️',
   'Sitakunda Eco Park':'⛰️','Sitakunda Park':'⛰️','Bayezid Bostami Mazar':'🕌','Chittagong University':'🎓','Chittagong Medical College':'🏥',
-  'Fire Service Station':'🚒','Army Base (Cantonment)':'🎖️','New Market':'🛍️','Circuit House':'🏛️',"Foy's Lake":'🏞️','GEC Circle':'⭕',
+  'Fire Service Station':'🚒','Bornoayan Garments (EPZ)':'🏭','Army Base (Cantonment)':'🎖️','New Market':'🛍️','Circuit House':'🏛️',"Foy's Lake":'🏞️','GEC Circle':'⭕',
   'Chittagong Station':'🚉','Highways Station':'🚉','Sholoshahar Station':'🚉','Kotwali Thana':'🚓','Agrabad':'🏢'};
 // road number badges
 const ROAD_SHIELD={'LINK ROAD':'N1','CDA AVENUE':'N1','STRAND ROAD':'N109','PORT CONNECTING ROAD':'N110','STATION ROAD':'R150','UNIVERSITY ROAD':'R160','HATHAZARI ROAD':'N106'};

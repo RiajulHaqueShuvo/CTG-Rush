@@ -1,0 +1,320 @@
+# CTG Rush: full project handover
+
+> **Read this first if you are a new Claude session or account.** It explains what the game is, how the code is organized, every system, what was built and when, the tools used, how to test, and the owner's rules. Keep it updated after every change. Add a line to the change log at the bottom.
+
+Last updated: 2026-12-12
+
+---
+
+## 1. What the project is
+
+- **CTG Rush** is an original open-world driving game (GTA-like gameplay, but original names, art, story and music). It is set in a Chattogram-style port city in Bangladesh and runs in any web browser on PC and phone.
+- **Live site:** https://riajulhaqueshuvo.github.io/CTG-Rush/
+- **Repo:** https://github.com/RiajulHaqueShuvo/CTG-Rush (branch `main`, published with GitHub Pages; a push goes live in about 1 to 3 minutes).
+- **Local folder:** `%USERPROFILE%\OneDrive\Desktop\Business\Bornoayan\ctg-rush\`, which is its own git repo.
+- **Docs folder (outside the repo):** `%USERPROFILE%\OneDrive\Desktop\Business\Bornoayan\game-dev-kit\`
+  - `GAME_SKILLS.md` is the playbook of skills and features, plus a change log.
+  - `GITHUB_LINKS.md` holds the links.
+  - It also has screenshot grids.
+
+## 2. Owner's rules (always follow)
+
+1. **Language:** the owner writes mixed Bangla and English (Banglish) with basic English. Reply in simple Banglish. Use short sentences, tables and honest ratings. When asked to rate work, be honest about weak points.
+2. **Pushing:** always ask before `git push`. The owner answers "Yes, push it". Never push without that answer.
+3. **Original designs only:** do not copy names, characters, art, music or levels from other games such as GTA.
+4. **Downloads:** ask before downloading or installing anything from outside sites. Never run setup commands from someone else's README without asking.
+5. **Docs after every game change:** update `game-dev-kit/GAME_SKILLS.md` (feature entry and change-log line) and `GITHUB_LINKS.md` if links change. Also update **this file**.
+6. **Other sessions:** other Claude sessions may work in the same folder. Run `git fetch` and `git status` before committing.
+7. **Commit message:** describe the change in one line, then end with:
+   `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` (or the current model's line).
+8. **After a push:** check the live site with `curl` and `grep` until a new string from your change is served. Then tell the owner it is live.
+9. **Proof:** test in headless Chrome (section 9) and show screenshots. Do not ask the owner to test by hand.
+
+## 3. Tech used
+
+| Part | What | Notes |
+|---|---|---|
+| Code | Plain JavaScript, no build step, no npm | Open `index.html` and it runs |
+| 3D | **Three.js r149** in `lib/three.min.js` (MIT licence) | Classic `THREE` global |
+| Textures | 5 photo detail textures from **Poly Haven** (CC0), made grey, 512 px | `tex/CREDITS.txt` |
+| Everything else | Drawn in code with canvas textures and box/cylinder geometry | Buildings, vehicles, people, signs |
+| Sound | Web Audio API, synthesized; short Bangla calls use `speechSynthesis` | No sound files |
+| Save | `localStorage` | Money, progress, settings |
+| Ads | `ads/ads.json` + `ads/README.txt` | Swappable billboard posters |
+| Hosting | GitHub Pages | Free |
+| Tests | Node.js + headless Google Chrome through the DevTools protocol | `tools/tests/` |
+
+## 4. Files
+
+| File | Lines (approx.) | What is in it |
+|---|---|---|
+| `index.html` | 3,400 | Everything except 3D: map generation, roads graph, vehicles, traffic AI, police, missions, story, sound, HUD, 2D drawing, big map, settings, touch controls, save. It is one classic `<script>` with global variables. |
+| `render3d.js` | 870 | IIFE that creates `R3`: renderer, ground bake, buildings (`buildCity`), vehicle models, camera modes (including the driver's seat and cockpit), lights, effects, markers. It exports helpers in `R3.lib`. |
+| `street3d.js` | 650 | IIFE that adds street details on top of R3: road decals, barricades, walls, bridges, airport/army/garments details, police station, signals, cop stands, people, wheels, vehicle decorations, street life. |
+| `lib/three.min.js` | n/a | Three.js r149 |
+| `tex/` | n/a | Poly Haven textures and credits |
+| `ads/` | n/a | Billboard posters |
+| `tools/tests/` | n/a | Test scripts (see section 9) |
+| `README.md` | n/a | Player-facing readme with controls and features |
+| `PROJECT_HANDOVER.md` | n/a | This file |
+
+**Important link between files:** `street3d.js` gets render3d helpers only through `R3.lib`, which holds `B`, `boxesGeometry`, `buildingHeight`, `bLots`, `FLOOR`, `paintGeo` and `mergeGeos`.
+- Any error inside `R3.buildStreet` is caught and logged as `console.warn('street', e)`.
+- When that happens the rest of the street build silently stops: no signals, no people.
+- After any change, check that `R3.scene.children.length` is about **103** and that there are no `WARN street` messages (use `errload.mjs`).
+
+## 5. World, scale and map
+
+### Scale
+- `T=48` game units = one tile = 3.4 m (one lane wide).
+- In 3D, 1 m = 14 units (`U=14`) and `FLOOR=42` (3 m per storey). The player is 24 units, which is 1.7 m.
+- Game x maps to 3D X, game y maps to 3D Z, and height is 3D Y.
+
+### Map size
+- `MW=160` tiles wide by `MH=72` tall. It was 120 wide until 2026-12-12.
+- Arrays `map`, `part` (building id) and `colr` (colour index) are `Uint8/Int` arrays of size MW*MH. Read tiles with `tileAt(x,y)` and `tileAtP(px,py)`.
+
+### Tile types
+| Value | Tile |
+|---|---|
+| 0 | GRASS |
+| 1 | ROAD |
+| 2 | SIDE (footpath) |
+| 3 | BLD |
+| 4 | WATER |
+| 5 | SAND |
+| 6 | TREE |
+| 7 | BRIDGE |
+| 8 | PORT (paved yard) |
+| 9 | CONT (containers) |
+| 10 | PARK |
+| 11 | RAIL |
+| 12 | AIRPORT |
+| 13 | STALL |
+| 14 | MARKET |
+| 15 | FIELD |
+| 16 | DROAD (diagonal road) |
+| 17 | TUNNEL |
+| 18 | ARMYT (army ground) |
+
+### Grid
+- Road lines are at x%10==6/7 and y%10==6/7, up to `RL_X=MW-3` and `RL_Y=MH-5`.
+- Blocks are 8 tiles at `8+10*bx .. +7`.
+- Main roads are 4 lanes (`WIDE_V`, `WIDE_H`, made by `widenMainRoads`).
+- Hathazari Road is diagonal (`DROADS`).
+
+### Geography
+- `LAND` is the coastline polygon, which is spline-smoothed (`LAND_S`).
+- `RIVER` and `RIVER_E` are the Karnaphuli main channel and its eastern branch round Sitakunda Park. Their widths:
+  - `riverHalf(y)` = 5.2 to 5.7 tiles (a river about 35 to 39 m wide).
+  - `RIVER_EH` = 3.6.
+
+### Block types (`blockType(bx,by)`)
+| Type | What it is |
+|---|---|
+| `bld` | Dense houses |
+| `village` | Small houses with gardens, in the south |
+| `hill` | Trees |
+| `hillpara` | Houses among the hill trees |
+| `park` | Park |
+| Specials | Market, port, stadium and others |
+
+The east district (bx ≥ 11, added 2026-12-12) is mostly `bld`, with `village` near the south coast and `hill` on its north row.
+
+### Building ids (`part[]`)
+| Range | What |
+|---|---|
+| Below 5000 | Generic houses: `(by*20+bx)*36+p+1`. `bLots()` splits most 1-tile houses into 2 lots in 3D. |
+| 5000 and up | Towers |
+| 9001 to 9014 | Older specials, e.g. `P_TERM`, `P_TOWER`, `P_BARRACK`, `P_HANGAR`, `P_CAMPUS`=9013, `P_POLICE`=9014 |
+| 9015 to 9019 | Garments: `P_GARM_A`, `P_GARM_B` (sewing halls, 5 storeys), `P_GARM_W` (warehouse), `P_GARM_O` (office), `P_GARM_C` (canteen) |
+| 9020 to 9027 | Army: `P_ARMY_B1..B3` (barracks), `P_MESS`, `P_AMOSQ`, `P_MOTOR`, `P_AHQ`, `P_HANGAR2` |
+| 9030 to 9032 | Airport: `P_AHANGAR` (maintenance hangar), `P_ARFF` (fire station), `P_CARGO` |
+| 10000 and up | Village houses |
+
+Heights are set in `buildingHeight()` in `render3d.js`.
+
+### Init order (must stay in this order)
+`genMap(); widenMainRoads(); softenShores(); buildShores(); buildBridges(); buildWalls(); buildRoadGraph(); initSignals(); ...`
+
+### Special zones (constants near the top of `index.html`)
+- **Airport** `AIR {x0:10,x1:35,y0:28,y1:47}` sits on the Patenga peninsula, which was extended west in the `LAND` polygon.
+  - `RWY` is the runway from `a`=[13.6,46] to `b`=[25,28.8], width 2.6 tiles.
+  - `TERM` is the terminal (x29-34, y32-39) with 3 jet bridges on its west side.
+  - `TOWER` (31,43) is the control tower with a glass cab and a radar mast.
+  - `AHANGAR`, `ARFF` and `CARGO` are extra buildings.
+  - Also: a taxiway, an apron with stand lines, a car park, two fuel tanks, baggage carts, runway edge lights, approach lights, a windsock and 2 parked airliners.
+  - The security fence has gates only on its east (land) side.
+- **Army base / Chattogram Cantonment** `ARMY {x0:98,x1:137,y0:8,y1:25}`.
+  - North part: airstrip, jet hangar(s), helipad, tanks and jets.
+  - South part:
+    - parade ground (x100-109, y17-22) with a flag pole and saluting dais
+    - 3 barrack blocks (x112-119)
+    - officers' mess
+    - mosque with dome and minaret
+    - motor pool with 3 army trucks
+    - HQ
+    - water tower
+    - firing range (x130-137) with targets and an earth berm
+  - Watchtowers stand at the 4 corners, a guard booth with a boom barrier at the south gates, and a sign reading "CHATTOGRAM CANTONMENT / চট্টগ্রাম সেনানিবাস".
+  - `AX=ARMY.x0-58` shifts the older airstrip art.
+- **Garments zone** `GARM {x0:128,x1:145,y0:28,y1:45}` is "Bornoayan Garments Ltd." (the name can be changed: search for `BORNOAYAN GARMENTS`).
+  - Two 5-storey sewing halls, a warehouse with 4 loading bays and covered vans, an office and a canteen.
+  - Two yellow staff buses, a generator room, water tanks and AC units on the roofs.
+  - A brick boundary wall with a security booth.
+  - 28 workers stand in the yard at shift change (07:00 to 09:30 and 17:00 to 19:30).
+  - It has a 🏭 landmark.
+- **Kotwali Thana (police station):** block (4,3), `POLICE_STN`, with 3 police cars.
+- **Walls** (`buildWalls`): wall edges round the army, airport and garments zones. A gate is left wherever a grid road runs straight into the wall (`roadIn`). The airport keeps gates only on its east side.
+
+### Bridges
+- `buildBridges()` flood-fills BRIDGE tiles into `BRIDGES[]` and records the id per tile in `BRID`.
+- Each bridge has an approach ramp on land of up to 4 road tiles on each side (`aw`/`ae`). The ramp stops before any crossing road.
+- The deck rises smoothly to `DECK_H=50` (about 3.6 m) over `R=min(7T, 0.45*length)`, which is about a 13° slope.
+- `deckAt`, `deckY` and `deckPitch` give the height and tilt. Vehicles, wheels, people and the camera use them.
+- `BOAT_CLEAR=36`: boats can pass under where the deck is higher than that.
+- In 3D, `buildBridges3` builds the deck strip, railings, lamps, piers (only over water) and embankment sides on the land ramps.
+- There are 7 bridges now, each 10 to 20 tiles long.
+
+### Inner neighbourhood streets
+- `innerDir(bx,by,bt)` and the `INNER` map (1 = horizontal, 2 = vertical) make a 2-lane street through the middle of most bld, village and hillpara blocks.
+- **AI traffic uses them** (since 2026-12-12; see section 6).
+
+### House count (honest numbers)
+- Before the inner streets there were about 420 house lots. With the inner streets it was about 416.
+- After the east expansion there are **695 lots** (310 generic + 101 village ids), about **1.65x**. This is not 10x.
+- Making it 10x would need much smaller houses or a much bigger map, and the frame time would suffer on phones.
+
+## 6. Traffic, police and signals
+
+- **Road graph:** `GRAPH` is a `Map` keyed `"i,j"` mapping to a list of neighbour `[i,j]`, and `NODES` lists all nodes.
+  - Grid crossings have whole-number i and j. `nodePos(i,j)=((7+10i)T,(7+10j)T)`.
+  - **Inner-street ends are half nodes:** a horizontal street in block (bx,by) links `(bx,by+.5)` to `(bx+1,by+.5)`, splitting the grid edges at those points.
+  - `neighbors(i,j)` returns the list. `bfsNext`, `fieldFrom` and `distField` (cop chase) use `nkey`-keyed Maps.
+  - Diagonal roads link `DROADS[].na/.nb`.
+  - All 114 nodes are reachable (31 of them are inner-street ends).
+- **AI driving:** `updateTraffic` uses curved turns at junctions (`startTurn`, `bez`, `turnD`, `v.turn`, `v.pendingN`). Long vehicles (bus, truck) swing wider.
+  - The player's long vehicles pivot on the rear axle.
+- **Signals:** `SIGNALS` is a Set of `"i,j"` on busy crossings. Half nodes never get lights.
+- **Traffic police** (`COPS`): **7 cops**, which is half of the earlier 14.
+  - They are placed where jams build up. Every unsignalled 3-way or 4-way crossing gets a score from:
+    - number of roads
+    - main roads (+3 each)
+    - near a bridge end (+3)
+    - nearby landmarks such as markets, stations and factory gates (up to +4)
+    - `JAM_NODES` (+5)
+  - The top 7 get a cop.
+  - A cop on a stand with an umbrella waves traffic through. Running his stop costs a ৳50 fine.
+  - `ctrlAt(key)` is true for a signal or a cop.
+- **Rush hour:** `rush`, `JAM_NODES`, `updateJam`.
+- **Police chase:** stars (wanted level), cop cars use `copGoal` + `distField`, roadblocks at 4★ and a helicopter at 5★.
+
+## 7. Vehicles and camera
+
+- **Types:** cng, rickshaw, car, bus, truck, bike, police, ambulance, firetruck, boat, plane, heli, jet, tank and a train.
+  - `makeVehicle(type,x,y,a)` creates one.
+  - `SPECIALS[]` are parked vehicles that respawn. An optional `color` is allowed (army trucks, garments vans, staff buses, airliners).
+- **Camera modes** (`R3.camMode`, V key / tbar button):
+  - 0 to 2: chase / far / top
+  - 3: **driver's seat view**. `driverEye(v)` gives the eye position, and `cockpit(v)` builds the interior.
+    - Closed cabs hide their own body model and draw a custom cockpit: dashboard, steering wheel, pillars and roof, two dials with red needles, AC vents, sun visors, wipers, outside mirrors and a small marigold garland (car, CNG, bus).
+    - The car also gets a centre console and gear stick.
+    - The bus gets a grab pole, driver's fan and ticket box.
+    - The truck gets a painted "truck art" header.
+    - The steering wheel of bus and truck is visible (moved closer and lower, `wd 8.5`, `wdrop -3.2`).
+    - `OPEN_SEAT` vehicles (bike, rickshaw, boat, tank) keep their model.
+
+## 8. Other gameplay systems (all in index.html)
+
+- Missions and jobs (green ৳ markers)
+- Free Ride / Mission choice per vehicle
+- Story mode "Road to Legend" (8 chapters, original characters Rafi, Mama and Nila)
+- Street races
+- Fishing
+- Houses (buy, sleep, save)
+- Fuel and mechanics
+- Mod Shop
+- Daily challenges and hidden shutki packets
+- Fires and the Fire Service
+- Tank and jet weapons
+- Monsoon weather and floods
+- Day and night
+- Synthesized sound and voices
+- Settings (quality, volume, season, time)
+- Touch controls
+- The big paper-style map (M) with waypoint, stats, challenges and controls
+
+The function list with line numbers can be found with:
+`grep -n "^function" index.html render3d.js street3d.js`
+
+## 9. Testing (do this after every change)
+
+Scripts are in `tools/tests/`; see `tools/tests/README.md`.
+1. Start the local server. In the desktop app, use preview name `ctg-rush`, which runs `python -m http.server 8765` in the ctg-rush folder.
+2. Copy the scripts to a scratch folder, or run them in place. Give a throw-away Chrome profile folder as the first argument.
+3. Run these and check the results:
+
+| Check | Last result (2026-12-12) |
+|---|---|
+| `errload` PC 900x600 and phone 844x390 | No errors, kids 103 |
+| `perf2` PC | high 14.2 ms, low 7 ms, about 516k triangles |
+| `perf2` phone 844x390 | high 11 ms, low 8.1 ms |
+| `traffic2` | avgSpeed 1.91, stuck 0 |
+| `boatpass` | all 7 bridges PASSED; a car crossed |
+| `turn3` | all bus/truck/car turns OK (node 4,2 left has an old stop about 14 tiles north, not turn-related) |
+
+Before the map grew, PC high was 8.5 ms, so the bigger world costs about 5 ms per frame.
+
+4. Take screenshots with `shots.mjs` and send a grid to the owner. Also save the grid into `game-dev-kit/`.
+
+## 10. Commit history (what was built)
+
+| Commit | What |
+|---|---|
+| 9e8f7d5 | First version: 2D open-world game |
+| 15e099a | Map rebuilt on real Chattogram geography |
+| 3d12a5e | Army Base, military vehicles, Fire Service |
+| ff40144 | New map layout and paper-style map screen |
+| f50c13e | Vehicle missions with Free Ride / Mission choice |
+| 8548302 | Story mode, sound, day/night, weather, racing, fishing, houses, mod shop, mobile controls |
+| bb7ea3b | Start vehicle pick, mission choice, rooftop details |
+| 4a39aa5 | Full 3D low-poly city with Three.js and detailed streets |
+| 2cd60fe | Launch polish: mobile buttons, loading screen, auto-pause, icon, share preview |
+| 482c09b | Wider main roads, realistic vehicles, new building designs |
+| 669b71b | Settings, driving feel, traffic signals, denser city, sounds |
+| 7e8e9e0 | Better mobile controls, slower realistic speeds |
+| 078751c | Reflections, photo textures, rounder people |
+| 9e876e3 | Billboards with swappable posters, weather/time settings |
+| 3f966bd | Bridges on every river crossing, sea barricades |
+| f51a7ea | Curved river banks and beach, denser neighbourhoods, army/airport walls |
+| 21b584f | Real-world scale (1 m = 14 units) |
+| d8e4566 | Driver view, Kotwali Thana, traffic police, inner streets, raised bridges, curved AI turns |
+| (next) | Map 160 wide with a new east district, wider river and long gentle bridges, AI on inner streets, 7 traffic police at jam spots, cockpit details, garments factory, big airport and cantonment, this handover doc and the test scripts |
+
+## 11. Known limits and ideas for next time
+
+- The house count is about 1.65x of the old map, not 10x (see section 5).
+- The bigger map costs about 5 ms per frame. If phones feel slow, think about:
+  - hiding far buildings by distance (chunked meshes)
+  - turning off shadows on the far facilities mesh
+- The `turn3` left turn at node 4,2 stops about 14 tiles north (old, not turn-related).
+- The traffic `longOverlap` metric is noisy.
+- Ideas:
+  - more cockpit details per vehicle type (bus fare conductor)
+  - planes taxiing on the taxiway
+  - army trucks driving round the base
+  - a garments shift-change rush on nearby roads
+  - Patenga beach promenade
+
+## 12. Change log (add a line for every change)
+
+- 2026-12-12: Map grew from 120 to 160 tiles wide.
+  - New east district.
+  - River widened to about 35 to 39 m, with bridges 10 to 20 tiles long and 4-tile land ramps (about 13°).
+  - AI traffic now drives on the inner streets (half nodes).
+  - Traffic police cut from 14 to 7, placed at jam spots.
+  - Cockpit details added, and the bus/truck steering wheel is now visible.
+  - New: Bornoayan Garments zone, bigger airport (Patenga peninsula), bigger cantonment.
+  - Wall gates now follow the roads.
+  - The ground texture is capped by GPU size (4096 px on phones).
+  - Added this handover doc and `tools/tests/`.

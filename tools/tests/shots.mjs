@@ -1,0 +1,31 @@
+import {openChrome} from './cdp.mjs';import fs from 'node:fs';
+const [prof,tag,which]=process.argv.slice(2);
+const c=await openChrome('http://127.0.0.1:8765/index.html',{prof,w:1280,h:720,port:9353});
+for(let k=0;k<120;k++){if(await c.ev(`!!(window.R3&&R3.ready&&!document.getElementById('play').disabled)`).catch(()=>false))break;await new Promise(r=>setTimeout(r,250));}
+await c.ev(`window._errs=[];window.addEventListener('error',e=>_errs.push(e.message+' '+(e.filename||'').split('/').pop()+':'+e.lineno));document.getElementById('play').click();`);await new Promise(r=>setTimeout(r,2000));
+await c.ev(`(()=>{weather.rain=0;weather.target=0;weather.next=1e9;R3.setGraphics('high');gameMin=600;
+ const orig=R3.renderer.render.bind(R3.renderer);R3.renderer.render=(s,cam)=>{const f=window._camFix;if(f){cam.position.set(...f.pos);cam.up.set(0,1,0);cam.lookAt(...f.look);cam.updateMatrixWorld();}orig(s,cam);};return 1;})()`);
+const fixed={
+ para:`(()=>{player.x=96*T;player.y=50*T;return {p:[96*T,330,50*T],l:[102*T,0,42*T]};})()`,
+ hpara:`(()=>{player.x=88*T;player.y=26*T;return {p:[86*T,300,30*T],l:[92*T,0,22*T]};})()`,
+ bridge:`(()=>{const b=BRIDGES[2],cx=(b.X0+b.X1)/2,cz=(b.y0+b.y1+1)/2*T;player.x=cx;player.y=cz+9*T;
+   const bt=makeVehicle('boat',cx+20,cz+1.2*T,-Math.PI/2);bt.ai='parked';vehicles.push(bt);const c1=makeVehicle('car',cx-70,b.y0*T+T*0.5,0);c1.ai='parked';vehicles.push(c1);const c2=makeVehicle('bus',b.X0+60,(b.y1+0.5)*T,Math.PI);c2.ai='parked';vehicles.push(c2);
+   return {p:[cx-260,40,cz+330],l:[cx,30,cz]};})()`,
+ bridge2:`(()=>{const b=BRIDGES[0],cx=(b.X0+b.X1)/2,cz=(b.y0+b.y1+1)/2*T;player.x=cx;player.y=cz+8*T;return {p:[b.X0-200,140,cz+240],l:[cx,30,cz]};})()`,
+ air:`(()=>{player.x=37*T;player.y=36*T;return {p:[38*T,420,49*T],l:[22*T,0,36*T]};})()`,
+ army:`(()=>{player.x=118*T;player.y=27*T;return {p:[117*T,520,33*T],l:[117*T,0,16*T]};})()`,
+ garm:`(()=>{gameMin=8*60;player.x=137*T;player.y=47*T;return {p:[137*T,330,52*T],l:[137*T,40,36*T]};})()`,
+ east:`(()=>{player.x=150*T;player.y=50*T;return {p:[148*T,300,58*T],l:[150*T,0,46*T]};})()`,
+ police:`(()=>{player.x=52*T;player.y=47*T;return {p:[47*T,150,48.6*T],l:[52*T,40,42*T]};})()`,
+ cop:`(()=>{const [i,j]=[...COPS][2].split(',').map(Number),p=nodePos(i,j);player.x=p.x+150;player.y=p.y+60;return {p:[p.x+90,48,p.y+70],l:[p.x,18,p.y]};})()`,
+};
+const drive=['car','bus','bike','cng','truck','plane','ondeck'];
+const list=which?which.split(','):[...Object.keys(fixed),...drive];
+for(const n of list){
+ if(fixed[n]){await c.ev(`(()=>{const v=${fixed[n]};window._camFix={pos:v.p,look:v.l};player.car=null;R3.camMode=0;msgs.length=0;for(let k=0;k<40;k++){update();}for(let k=0;k<4;k++)R3.render();render();return 1;})()`);}
+ else if(n==='ondeck')await c.ev(`(()=>{window._camFix=null;msgs.length=0;const b=BRIDGES[2];const v=makeVehicle('car',b.X0-3*T,(b.y1+0.5)*T,0);vehicles.push(v);v.ai='player';player.car=v;R3.camMode=0;for(let k=0;k<60;k++){keys.KeyW=true;update();R3.render();}keys.KeyW=false;render();return 1;})()`);
+ else await c.ev(`(()=>{window._camFix=null;msgs.length=0;const p=nodePos(4,2);const v=makeVehicle('${n}',p.x-7*T,p.y+T*0.5,0);vehicles.push(v);v.ai='player';player.car=v;R3.camMode=3;
+   for(let k=0;k<30;k++){keys.KeyW=k<12;update();R3.render();}keys.KeyW=false;render();return 1;})()`);
+ const r=await c.send('Page.captureScreenshot',{format:'jpeg',quality:80});fs.writeFileSync(`s_${tag}_${n}.jpg`,Buffer.from(r.result.data,'base64'));
+ await c.ev(`(()=>{if(player.car){const v=player.car;player.car=null;vehicles.splice(vehicles.indexOf(v),1);}return 1;})()`);}
+console.log(await c.ev(`JSON.stringify({e:_errs})`));c.close();process.exit(0);

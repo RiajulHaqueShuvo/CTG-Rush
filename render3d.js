@@ -114,7 +114,9 @@ function cloudTexture(){const cv=document.createElement('canvas');cv.width=256;c
   return new THREE.CanvasTexture(cv);}
 // ---------- ground: bake the whole 2D map (roads, markings, runway, beach…) into one texture ----------
 function bakeGround(){
-  const s=0.75,W=MW*T*s,H=MH*T*s; // 36 px per tile
+  // 36 px per tile, but never bigger than the GPU allows (phones: at most 4096 px wide, to save memory on the bigger map)
+  const mob=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent),mt=Math.min((R3.renderer&&R3.renderer.capabilities.maxTextureSize)||4096,mob?4096:8192);
+  const s=Math.min(0.75,mt/(MW*T),mt/(MH*T)),W=Math.floor(MW*T*s),H=Math.floor(MH*T*s);
   const oldW=cvs.width,oldH=cvs.height,oc={x:cam.x,y:cam.y,z:cam.z},ovw=VW,ovh=VH;
   cvs.width=W;cvs.height=H;ctx.setTransform(s,0,0,s,0,0);bake3D=true;
   VW=W;VH=H;cam.x=MW*T/2;cam.y=MH*T/2;cam.z=0.001; // makes every place count as "on screen" while baking
@@ -138,7 +140,10 @@ const U=14,FLOOR=42; // one storey = 3 m
 function buildingHeight(pid,c,tiles){
   if(pid===P_HOSP)return FLOOR*5;if(pid===P_TERM)return FLOOR*2;if(pid===P_TOWER)return FLOOR*7;if(pid===P_STAD)return 8*U;
   if(pid===P_CIRCUIT)return FLOOR*2;if(pid===P_MAZAR)return FLOOR*2;if(pid===P_CAMPUS)return FLOOR*3;if(pid===P_BARRACK)return FLOOR*1.5;
-  if(pid===P_HANGAR)return FLOOR*3.2;if(pid===P_FIRE)return FLOOR*2;if(pid===P_POLICE)return FLOOR*3;if(pid>=10000)return FLOOR*1.1;
+  if(pid===P_HANGAR)return FLOOR*3.2;if(pid===P_FIRE)return FLOOR*2;if(pid===P_POLICE)return FLOOR*3;
+  if(pid===P_GARM_A||pid===P_GARM_B)return FLOOR*5;if(pid===P_GARM_W)return FLOOR*2.4;if(pid===P_GARM_O)return FLOOR*4;if(pid===P_GARM_C)return FLOOR*2;
+  if(pid===P_ARMY_B1||pid===P_ARMY_B2||pid===P_ARMY_B3)return FLOOR*3;if(pid===P_MESS)return FLOOR*2;if(pid===P_AMOSQ)return FLOOR*1.6;if(pid===P_MOTOR)return FLOOR*1.6;if(pid===P_AHQ)return FLOOR*3;if(pid===P_HANGAR2)return FLOOR*3.2;
+  if(pid===P_AHANGAR)return FLOOR*4;if(pid===P_ARFF)return FLOOR*2;if(pid===P_CARGO)return FLOOR*2.2;if(pid>=10000)return FLOOR*1.1;
   if(c===16||c===17)return FLOOR*(10+Math.floor(hash(pid,3,90)*8));
   return FLOOR*(2+Math.floor(hash(pid,4,91)*6));
 }
@@ -634,17 +639,32 @@ function cockpit(v){const L=v.w,W=v.h,[ex,ey,ez]=driverEye(v),b=[],parts=[],D='#
       b.push(B(len,1.2,1,back+len/2,o.belt,zs*(W/2-0.5),D),B(len,o.belt-(ey-14),0.8,back+len/2,ey-14,zs*(W/2-0.4),'#454545'),
         B(1.6,o.roofY-o.belt,1.6,back+1,o.belt,zs*(W/2-0.8),D));}                                             // door tops, door panels, B-pillar
     b.push(B(0.6,1.3,3.4,dx-Math.tan(o.lean)*(o.roofY-o.hoodY)+0.5,o.roofY-2.2,0,'#1a1a1a'),B(0.2,1,3,dx-Math.tan(o.lean)*(o.roofY-o.hoodY)+0.2,o.roofY-2.05,0,'#9ab0bf')); // mirror
-    wheel(ex+o.wd,o.hoodY-o.wdrop,ez,o.wr,o.tilt);};
+    wheel(ex+o.wd,o.hoodY-o.wdrop,ez,o.wr,o.tilt);
+    // details: two round dials with red needles, AC vents, sun visors, wipers, outside mirrors, a hanging garland, centre console + gear stick
+    const gx=dx-o.dashL+3+1.35,gy=o.hoodY+0.7;
+    for(const s_ of[-1,1]){geo(new THREE.CylinderGeometry(0.95,0.95,0.15,14).rotateZ(Math.PI/2).translate(gx,gy,ez+s_*1.25),'#e9f1f7');
+      geo(new THREE.BoxGeometry(0.1,0.85,0.14).translate(0,0.4,0).rotateX(s_*0.7).translate(gx-0.1,gy,ez+s_*1.25),'#d32f2f');}
+    for(const z of[-W*0.32,0,W*0.32])b.push(B(0.4,0.9,2.6,dx-o.dashL+0.4,o.hoodY-1.6,z,'#161616'));
+    for(const s_ of[1,-1])b.push(B(3.6,0.4,W*0.36,dx-Math.tan(o.lean)*(o.roofY-o.hoodY)-1.6,o.roofY-0.9,s_*W*0.22,'#bdb6a8'));
+    for(const s_ of[1,-1])geo(new THREE.BoxGeometry(0.4,0.4,W*0.42).rotateY(s_*0.25).translate(dx+2.2,o.hoodY+0.35,s_*W*0.2),'#111');
+    for(const s_ of[1,-1]){b.push(B(1.6,2.4,1.2,dx+0.6,o.belt+0.6,s_*(W/2+2.2),'#1b1b1b'));b.push(B(0.2,2,1,dx+0.0,o.belt+0.8,s_*(W/2+2.2),'#9ab0bf'));}
+    if(o.garland){const mx=dx-Math.tan(o.lean)*(o.roofY-o.hoodY)+1.5,C_=['#ff9800','#ffeb3b','#e53935','#ff9800','#ffeb3b'],gz=W*0.08; // small marigold garland on the mirror stalk, a little to the left
+      for(let k=0;k<5;k++)geo(new THREE.SphereGeometry(0.22,6,4).translate(mx,o.roofY-2.6-k*0.45,gz+0.12*Math.sin(k)),C_[k]);}
+    if(o.console)b.push(B(7,3,3,ex+1,ey-12,ez-W*0.25,'#2a2a2a'),B(0.5,3,0.5,ex+2,ey-9,ez-W*0.25,'#111'),B(1.2,1.2,1.2,ex+2,ey-6.4,ez-W*0.25,'#0b0b0b'));};
   switch(v.type){
     case 'car':case 'police':case 'ambulance':{const amb=v.type==='ambulance';
-      cab({dash:ex+12,back:12,hood:!amb,hoodY:ey-5,low:12,dashL:7,roofY:ey+(amb?6:5),belt:ey-5,lean:amb?0.25:0.5,wd:7,wdrop:0.4,wr:2.6,tilt:0.4});
+      cab({dash:ex+12,back:12,hood:!amb,hoodY:ey-5,low:12,dashL:7,roofY:ey+(amb?6:5),belt:ey-5,lean:amb?0.25:0.5,wd:7,wdrop:0.4,wr:2.6,tilt:0.4,console:true,garland:v.type==='car'});
       if(amb)b.push(B(L/2-ex-12,1,W-1,(L/2+ex+12)/2,ey-6,0,'#f4f4f4'));
       if(v.type==='police')b.push(B(3,0.4,6,ex+10,ey-4.5,-W*0.15,'#0b2457'));break;}
-    case 'bus':cab({dash:L/2-2,back:24,hood:false,hoodY:ey-8,low:16,dashL:6,roofY:ey+14,belt:ey-8,lean:0.04,wd:6.5,wdrop:-1.2,wr:4.2,tilt:1.0,pc:'#1b1b1b'});
+    case 'bus':cab({dash:L/2-2,back:24,hood:false,hoodY:ey-8,low:16,dashL:6,roofY:ey+14,belt:ey-8,lean:0.04,wd:8.5,wdrop:-3.2,wr:4.2,tilt:1.0,pc:'#1b1b1b',garland:true});
       b.push(B(2,4,W,L/2-1.5,ey+10,0,'#1b1b1b'),B(0.6,2.4,W*0.5,L/2-2.6,ey+10.8,0,'#ff9f1a'),B(1,22,1,L/2-1.6,ey-8,0,'#1b1b1b'));       // header, route board, centre pillar
-      geo(new THREE.CylinderGeometry(0.5,0.5,ey+14,6).translate(ex+3,(ey+14)/2,-W/2+7),'#c8c8c8');break;                              // grab pole
-    case 'truck':case 'firetruck':cab({dash:L/2-3,back:16,hood:false,hoodY:ey-8,low:16,dashL:6,roofY:ey+12,belt:ey-8,lean:0.12,wd:6.5,wdrop:-1,wr:4,tilt:0.95});
-      b.push(B(2,3,W,L/2-2,ey+9,0,col),B(1,18,1,L/2-2,ey-8,0,D));if(v.type==='truck')b.push(B(0.4,1.6,10,L/2-3.5,ey+9.4,0,'#ffd54f'));break;
+      geo(new THREE.CylinderGeometry(0.5,0.5,ey+14,6).translate(ex+3,(ey+14)/2,-W/2+7),'#c8c8c8');                                   // grab pole
+      geo(new THREE.CylinderGeometry(0.6,0.9,1.5,8).translate(L/2-5,ey-7.3,-W/2+5),'#333');geo(new THREE.CylinderGeometry(2.2,2.2,0.3,12).rotateZ(Math.PI/2).translate(L/2-5.4,ey-4.6,-W/2+5),'#d0d6da'); // driver's fan
+      b.push(B(0.8,0.8,6,L/2-6,ey-7.8,W/2-6,'#e0c040'));break;                                                                          // ticket box
+    case 'truck':case 'firetruck':cab({dash:L/2-3,back:16,hood:false,hoodY:ey-8,low:16,dashL:6,roofY:ey+12,belt:ey-8,lean:0.12,wd:8.5,wdrop:-3.2,wr:4,tilt:0.95,garland:true});
+      b.push(B(2,3,W,L/2-2,ey+9,0,col),B(1,18,1,L/2-2,ey-8,0,D));
+      if(v.type==='truck'){const P_=['#e53935','#ffd54f','#1e88e5','#43a047','#ff6f00','#8e24aa'];for(let k=0;k<12;k++)b.push(B(0.4,1.6,W/12-0.2,L/2-3.5,ey+9.4,-W/2+(k+0.5)*W/12,P_[k%6]));} // painted header (truck art)
+      break;
     case 'cng':{const fx=L/2-6,gc='#1f7a3a';b.push(B(fx-ex+12,1,W,(fx+ex-12)/2,ey+6,0,'#1b6b33'),B(1.2,1.2,W,fx,ey+5,0,gc),
         B(5,ey-6-(ey-12),W-4,fx-2,ey-12,0,gc),B(4,0.5,W-5,fx-2.5,ey-6,0,'#145c2b'),B(1.6,1.6,1.6,fx-3,ey-5.5,0,'#111'));
       for(const zs of[1,-1]){pillar(fx,ey-6,ey+6,zs*(W/2-1),0.08,gc,1.2);b.push(B(fx-ex+10,1,1,(fx+ex-10)/2,ey-4,zs*(W/2-0.5),gc));}
