@@ -205,9 +205,9 @@ function buildCity(scene){
   for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){const t=map[y*MW+x],px=x*T,pz=y*T;
     if(t===CONT)extra.push({x0:px+2,x1:px+T-2,z0:pz+6,z1:pz+T-6,y0:0,y1:22,c:CONTC[colr[y*MW+x]]});
     else if(t===STALL)extra.push({x0:px+3,x1:px+T-3,z0:pz+3,z1:pz+T-3,y0:0,y1:12,c:STALLC[colr[y*MW+x]],roof:STALLC[colr[y*MW+x]]});
-    else if(t===BRIDGE){const v=isRoadLine(x,RL_X)&&!isRoadLine(y,RL_Y);
-      if(v){if(x%10===6)extra.push({x0:px,x1:px+5,z0:pz,z1:pz+T,y0:0,y1:7,c:'#c9c9c9'});else extra.push({x0:px+T-5,x1:px+T,z0:pz,z1:pz+T,y0:0,y1:7,c:'#c9c9c9'});}
-      else{if(y%10===6)extra.push({x0:px,x1:px+T,z0:pz,z1:pz+5,y0:0,y1:7,c:'#c9c9c9'});else extra.push({x0:px,x1:px+T,z0:pz+T-5,z1:pz+T,y0:0,y1:7,c:'#c9c9c9'});}}
+    else if(t===BRIDGE){const v=isRoadLine(x,RL_X)&&!isRoadLine(y,RL_Y)&&!wideRow(y),isB=(a,b)=>map[b*MW+a]===BRIDGE; // railings on the outer edges only
+      if(v){if(!isB(x-1,y))extra.push({x0:px,x1:px+5,z0:pz,z1:pz+T,y0:0,y1:7,c:'#c9c9c9'});if(!isB(x+1,y))extra.push({x0:px+T-5,x1:px+T,z0:pz,z1:pz+T,y0:0,y1:7,c:'#c9c9c9'});}
+      else{if(!isB(x,y-1))extra.push({x0:px,x1:px+T,z0:pz,z1:pz+5,y0:0,y1:7,c:'#c9c9c9'});if(!isB(x,y+1))extra.push({x0:px,x1:px+T,z0:pz+T-5,z1:pz+T,y0:0,y1:7,c:'#c9c9c9'});}}
   }
   const kiosk=(p,c1,c2)=>{extra.push(B(52,22,36,p.x,0,p.y,c1));extra.push(B(60,4,44,p.x,22,p.y,c2));};
   for(const f of FUEL)kiosk(f,'#eeeeee','#c62828');for(const m of MECH)kiosk(m,'#37474f','#ffd23f');kiosk(MODSHOP,'#6a1b9a','#ffd23f');

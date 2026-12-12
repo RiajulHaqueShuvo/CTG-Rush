@@ -211,6 +211,24 @@ function buildRoads(scene){
   mt.position.set(VX,DH+6,VY0+200);scene.add(mt);R3.metro={g:mt,z:VY0+200,dir:1,y0:VY0+150,y1:VY1-150,wait:0};
 }
 
+// ---------- 1d. barricades: orange plastic road barriers where a road runs into open water ----------
+function barricadeGeo(){const {B,boxesGeometry}=L();const O='#ff7a1a',K='#1c1c1c',W_=22,H_=11,b=[];
+  b.push(B(W_,1.4,1.4,0,H_-1.4,0,O),B(W_,1.4,1.4,0,2.2,0,O),B(1.6,H_-1,1.6,-W_/2+0.8,1,0,O),B(1.6,H_-1,1.6,W_/2-0.8,1,0,O)); // frame
+  for(let k=0;k<7;k++)b.push(B(0.9,4.6,1.1,-W_/2+3.2+k*2.6,3.6,0,O));                                                    // slats
+  for(let k=0;k<6;k++)b.push(B((W_-4)/6,2,1.5,-W_/2+2+(k+0.5)*(W_-4)/6,8.2,0,k%2?'#f4f4f4':'#d62828'));                // red & white strip
+  for(const x of[-W_/2+3.5,W_/2-3.5])b.push(B(2.4,3,1.8,x,0,0,K),B(2,1,6,x,0,0,K));                                     // black feet
+  return boxesGeometry(b,false);}
+function buildBarricades(scene){
+  const spots=[];
+  for(let y=0;y<MH;y++)for(let x=0;x<MW;x++)for(const [dx,dy] of[[1,0],[-1,0],[0,1],[0,-1]]){if(!roadEndsAtWater(x,y,dx,dy))continue;
+    const ex=(x+.5+dx*0.5)*T-dx*7,ez=(y+.5+dy*0.5)*T-dy*7,a=dx?Math.PI/2:0;                  // 7 units back from the edge, across the road
+    for(const o of[-12,12])spots.push([ex+(dx?0:o),ez+(dx?o:0),a+(H(x,y,260+o)-.5)*0.12]);
+    ob(Math.min(ex,ex)-(dx?3:T/2),ez-(dx?T/2:3),ex+(dx?3:T/2),ez+(dx?T/2:3));}                  // you can't drive through
+  R3.barricades=spots.length;if(!spots.length)return;
+  const im=new THREE.InstancedMesh(barricadeGeo(),new THREE.MeshLambertMaterial({vertexColors:true}),spots.length);const m=new THREE.Matrix4();
+  spots.forEach(([x,z,a],k)=>{m.makeRotationY(a).setPosition(x,0,z);im.setMatrixAt(k,m);});im.castShadow=true;scene.add(im);
+}
+
 // ---------- 1c. traffic signals: a pole on each corner, the light faces the cars that stop there ----------
 function buildSignals(scene){
   const {B,boxesGeometry}=L();const body=[],lamps={h:{r:[],y:[],g:[]},v:{r:[],y:[],g:[]}};const PH=40;
@@ -459,7 +477,7 @@ R3.brickTexture=brickTex;
 
 // ---------- hooks used by render3d.js ----------
 R3.buildStreet=function(scene){
-  FLOOR_=L().FLOOR;paintRoadDecals();buildRoads(scene);buildSignals(scene);buildPeople2(scene);buildWheels(scene);buildStreetLife(scene);
+  FLOOR_=L().FLOOR;paintRoadDecals();buildRoads(scene);buildBarricades(scene);buildSignals(scene);buildPeople2(scene);buildWheels(scene);buildStreetLife(scene);
 };
 R3.updatePeople2=updatePeople2;
 R3.decorateVehicle=decorateVehicle;

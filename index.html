@@ -197,7 +197,7 @@ const DROADS=[{n:'HATHAZARI ROAD',a:[77,37],b:[107,57],na:[7,3],nb:[10,5]}];
 // named grid roads: [name, where to put the label on the big map]
 const ROAD_NAMES={v:{46:['CDA AVENUE',12],86:['UNIVERSITY ROAD',24]},h:{6:['LINK ROAD',44],26:['STATION ROAD',52],46:['STRAND ROAD',44],56:['PORT CONNECTING ROAD',44]}};
 // the three river crossings (rows of the horizontal roads that bridge the river)
-const BRIDGE_ROWS={16:'Kalurghat Bridge',36:'BSRM Bridge',56:'Karnaphuli Bridge'};
+const BRIDGE_ROWS={6:'Link Road Bridge',16:'Kalurghat Bridge',26:'Chaktai Bridge',36:'BSRM Bridge',46:'Sadarghat Bridge',56:'Karnaphuli Bridge'};
 const BOAT_SOLID=t=>t!==WATER&&t!==BRIDGE&&t!==TUNNEL;
 // railway through the north of the city with level crossings
 const RAIL_ROW=21;
@@ -242,10 +242,13 @@ function widenMainRoads(){
   for(const L of WIDE_H)for(let x=0;x<MW;x++){
     if(tileAt(x,L-1)===ROAD&&wideRow(L-1)&&toSide(tileAt(x,L-2))&&L-2>=0)set(x,L-2,SIDE);
     if(tileAt(x,L+2)===ROAD&&toSide(tileAt(x,L+3)))set(x,L+3,SIDE);}
+  for(const L of WIDE_H)for(let x=0;x<MW;x++)if(tileAt(x,L)===BRIDGE)for(const yy of[L-1,L+2])if(tileAt(x,yy)===WATER)set(x,yy,BRIDGE); // 4-lane bridges
   for(const L of WIDE_V)for(let y=0;y<MH;y++){
     if(tileAt(L-1,y)===ROAD&&toSide(tileAt(L-2,y)))set(L-2,y,SIDE);
     if(tileAt(L+2,y)===ROAD&&toSide(tileAt(L+3,y)))set(L+3,y,SIDE);}
 }
+// a road tile whose next tile in this direction is open water (2+ tiles) with no bridge: gets a barricade
+const roadEndsAtWater=(x,y,dx,dy)=>{const t=tileAt(x,y);return(t===ROAD||t===DROAD)&&tileAt(x+dx,y+dy)===WATER&&tileAt(x+2*dx,y+2*dy)===WATER;};
 const isSea=(x,y)=>!inPoly(x+.5,y+.5,LAND)&&!PIERS.some(([a,b,c,d])=>x>=a&&x<=b&&y>=c&&y<=d);
 function genMap(){
   const ax=ARMY.x0-58; // army base layout is drawn relative to its left edge
@@ -2202,6 +2205,8 @@ function drawTiles(x0,y0,x1,y1){
     switch(t){
       case ROAD:{
         ctx.fillStyle='#3b3c42';ctx.fillRect(px,py,T,T);
+        for(const [dx,dy] of[[1,0],[-1,0],[0,1],[0,-1]])if(roadEndsAtWater(x,y,dx,dy)){for(let k=0;k<6;k++){ctx.fillStyle=k%2?'#ffffff':'#ff7a1a';
+          if(dx)ctx.fillRect(dx>0?px+T-7:px+2,py+k*8,5,8);else ctx.fillRect(px+k*8,dy>0?py+T-7:py+2,8,5);}}
         const wc=wideCol(x),wr=wideRow(y);
         const vr=isRoadLine(x,RL_X)||wc,hr=isRoadLine(y,RL_Y)||wr;ctx.fillStyle='rgba(255,255,255,.6)';
         const crossRow=q=>isRoadLine(q,RL_Y)||wideRow(q),crossCol=q=>isRoadLine(q,RL_X)||wideCol(q);
@@ -2224,15 +2229,20 @@ function drawTiles(x0,y0,x1,y1){
           }
         }
         break;}
-      case BRIDGE:
-        ctx.fillStyle='#45464d';ctx.fillRect(px,py,T,T);ctx.fillStyle='#c9c9c9';
-        if(isRoadLine(y,RL_Y)&&!isRoadLine(x,RL_X)){ // east-west bridge (Kalurghat)
-          if(y%10===6){ctx.fillRect(px,py,T,6);ctx.fillStyle='rgba(255,220,120,.7)';ctx.fillRect(px+10,py+T-1.5,20,3);}else ctx.fillRect(px,py+T-6,T,6);
-          ctx.fillStyle='#8a8a8a';if(y%10===6)ctx.fillRect(px+T/2-2,py,4,6);else ctx.fillRect(px+T/2-2,py+T-6,4,6);
+      case BRIDGE:{
+        ctx.fillStyle='#45464d';ctx.fillRect(px,py,T,T);
+        const isB=(a,b)=>tileAt(a,b)===BRIDGE;
+        if(isRoadLine(y,RL_Y)||wideRow(y)){ // east-west bridge: railings only on the outer edges
+          ctx.fillStyle='#c9c9c9';if(!isB(x,y-1))ctx.fillRect(px,py,T,6);if(!isB(x,y+1))ctx.fillRect(px,py+T-6,T,6);
+          ctx.fillStyle='#8a8a8a';if(!isB(x,y-1))ctx.fillRect(px+T/2-2,py,4,6);if(!isB(x,y+1))ctx.fillRect(px+T/2-2,py+T-6,4,6);
+          if(y%10===6){ctx.fillStyle='rgba(255,220,120,.7)';ctx.fillRect(px+10,py+T-1.5,20,3);}
+          else if(wideRow(y)&&isB(x,y-1)&&isB(x,y+1)){ctx.fillStyle='rgba(255,255,255,.6)';ctx.fillRect(px+4,y%10===5?py+T-1.5:py-1.5,20,3);}
+        } else {
+          ctx.fillStyle='#c9c9c9';if(!isB(x-1,y))ctx.fillRect(px,py,6,T);if(!isB(x+1,y))ctx.fillRect(px+T-6,py,6,T);
+          ctx.fillStyle='#8a8a8a';if(!isB(x-1,y))ctx.fillRect(px,py+T/2-2,6,4);if(!isB(x+1,y))ctx.fillRect(px+T-6,py+T/2-2,6,4);
+          if(x%10===6){ctx.fillStyle='rgba(255,220,120,.7)';ctx.fillRect(px+T-1.5,py+10,3,20);}
         }
-        else if(x%10===6){ctx.fillRect(px,py,6,T);ctx.fillStyle='rgba(255,220,120,.7)';ctx.fillRect(px+T-1.5,py+10,3,20);}else ctx.fillRect(px+T-6,py,6,T);
-        ctx.fillStyle='#8a8a8a';if(x%10===6)ctx.fillRect(px,py+T/2-2,6,4);else ctx.fillRect(px+T-6,py+T/2-2,6,4);
-        break;
+        break;}
       case SIDE:{
         ctx.fillStyle='#a39d92';ctx.fillRect(px,py,T,T);ctx.fillStyle='rgba(0,0,0,.07)';ctx.fillRect(px+T/2,py,1,T);ctx.fillRect(px,py+T/2,T,1);
         ctx.fillStyle='#d6cfbf';
@@ -2391,9 +2401,11 @@ function drawPlaces(inView,x0,y0,x1,y1){
   // ---- diagonal roads ----
   for(const d of DROADS){
     const ax=d.a[0]*T,ay=d.a[1]*T,bx=d.b[0]*T,by=d.b[1]*T;if(!near((d.a[0]+d.b[0])/2,(d.a[1]+d.b[1])/2,22))continue;
+    if(!d._clip){d._clip=[];for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){if(segDist(x+.5,y+.5,d.a,d.b)>2.6)continue;const t=tileAt(x,y);if(t!==ROAD&&t!==BRIDGE&&t!==RAIL)d._clip.push([x*T,y*T]);}}
+    ctx.save();ctx.beginPath();for(const [cx,cy] of d._clip)ctx.rect(cx,cy,T,T);ctx.clip();
     ctx.lineCap='butt';ctx.strokeStyle='#d6cfbf';ctx.lineWidth=2*T+8;ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(bx,by);ctx.stroke();
     ctx.strokeStyle='#3b3c42';ctx.lineWidth=2*T;ctx.stroke();
-    ctx.strokeStyle='rgba(255,220,120,.75)';ctx.lineWidth=3;ctx.setLineDash([16,18]);ctx.stroke();ctx.setLineDash([]);
+    ctx.strokeStyle='rgba(255,220,120,.75)';ctx.lineWidth=3;ctx.setLineDash([16,18]);ctx.stroke();ctx.setLineDash([]);ctx.restore();
     ctx.save();ctx.translate((ax+bx)/2,(ay+by)/2);let a=Math.atan2(by-ay,bx-ax);if(Math.abs(a)>Math.PI/2)a+=Math.PI;ctx.rotate(a);
     ctx.font='bold 15px Segoe UI, sans-serif';ctx.textAlign='center';ctx.fillStyle='rgba(255,255,255,.4)';ctx.fillText(d.n,0,-T*0.45);ctx.restore();
   }
