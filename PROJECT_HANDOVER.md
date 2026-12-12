@@ -143,11 +143,13 @@ Last updated: 2026-12-12
 Heights are set in `buildingHeight()` in `render3d.js`.
 
 ### Init order (must stay in this order)
-`genMap(); widenMainRoads(); softenShores(); buildShores(); buildBridges(); buildWalls(); buildRoadGraph(); initSignals(); ...`
+`genMap(); widenMainRoads(); softenShores(); buildShores(); buildBridges(); buildWalls(); buildRoadGraph(); initSignals(); placeHelipads(); placeOnShore(); ...`
+(`initSignals` also cuts the corners of the 7 police crossings; `placeHelipads` adds a helicopter SPECIAL on each pad.)
 
 ### Special zones (constants near the top of `index.html`)
-- **Airport** `AIR {x0:10,x1:35,y0:28,y1:47}` sits on the Patenga peninsula, which was extended west in the `LAND` polygon.
-  - `RWY` is the runway from `a`=[13.6,46] to `b`=[25,28.8], width 2.6 tiles.
+- **Airport** `AIR {x0:4,x1:35,y0:28,y1:54}` sits on the Patenga peninsula; the `LAND` coast was pushed west and south (reclaimed land) to fit it.
+  - `RWY` is the runway from `a`=[8.6,51.6] to `b`=[24.6,29.3], width 2.8 tiles (about 95 m).
+  - `TERM2` (x24-28, y49-52) is the domestic terminal with a sign, canopy, jet bridge and a parked blue airliner; `AHANGAR2` (x15-19, y50-52) a second hangar.
   - `TERM` is the terminal (x29-34, y32-39) with 3 jet bridges on its west side.
   - `TOWER` (31,43) is the control tower with a glass cab and a radar mast.
   - `AHANGAR`, `ARFF` and `CARGO` are extra buildings.
@@ -193,6 +195,25 @@ Heights are set in `buildingHeight()` in `render3d.js`.
 - Before the inner streets there were about 420 house lots. With the inner streets it was about 416.
 - After the east expansion there were 695 lots, about 1.65x.
 - Now (map 240 wide + dense paras): **3861 homes** (127 lots + 3734 dense homes), about **9.3x** the old 416.
+
+### Flyover, rail gates, helipads, Sholoshahar (added 2026-12-12, 3rd update)
+- **CDA Avenue flyover** `FLY {x:47T, z0:9T, z1:45T, H:80, R:11T, hw:T}` (index.html). A 2-lane road deck over the two middle lanes, with ramps (about 13°) at both ends and a median barrier. The metro now runs on top at height 150 on pillars in the median.
+  - `flyH(x,y)` gives the deck height; `v.fly` marks a vehicle that is up on it; `vY()`/`deckPose()` use it; `levelH(v)` keeps ground and deck traffic from blocking or hitting each other (and the train passes underneath).
+  - Player: you get on at a ramp foot (`updateFlyCar`), the railings and median keep you on the deck, you cannot get out up there, and the low part of each ramp is a solid wall for ground cars.
+  - AI: a car in the inner lane of column 4 between rows j0..j1 is on the flyover (`flyAI`). It goes straight at the middle crossings and ignores their signals; cars turning onto CDA Avenue under the deck use the outer lane; about 60% of cars entering at the two end crossings take the flyover.
+  - 3D: `buildFlyover()` in street3d.js (deck strip, parapets, lamps, pillars, metro beam, stations).
+- **রেলগেট (level-crossing gates)**: `railGateDown(x)` (same rule as AI waiting), `railGatePush(v)` stops the player's car at the boom; `buildRailGates()`/`updateRailGates()` draw striped booms on both sides of every crossing with flashing red lamps.
+- **Helipads** `HELIPADS[]`: airport, Medical College (park next door) and the port yard. Each has a pad with an H, lights, windsock and a parked helicopter. Landing on one pays ৳100.
+- **Sholoshahar Station** (`STATIONS[2]`): long platform shed, Bangla/English name boards, benches and 7 food carts (`SHOLO_CARTS`: চা, ফুচকা, ঝালমুড়ি, সিঙ্গারা, ভাপা পিঠা, ডাব, চটপটি). 34 students (`p.stu`) stand in groups chatting, sit on benches, drink tea; when the train stops they board and disappear, then new students arrive (`updateStation`).
+
+### Player on foot
+- **Shift** = sprint (3.1 vs 1.5 walk) with a stamina bar (`player.stam`, `player.tired`). **Space** = jump (`player.jz`/`player.jv`, about 1.3-1.6 m); while in the air you hop over dividers and barricades (`propPush(...,hop)`).
+- **Angry crowd** (`MOB`, `startMob`, `updateMob`): crash a rickshaw/CNG, hit one, or (sometimes) hit a pedestrian, and 7 people come, pull you out of the vehicle and beat you (arms up). Run away (Shift) or wait 16 s. 40 s cooldown.
+
+### Night and sound
+- `buildNightLights()`: lamp heads on every other electric pole and on the flyover, plain lamps on the 30% of corners that lost their billboard, tube lights under every shop sign, additive light pools on the ground (instanced per chunk), and 4 real point lights that jump to the lamps nearest you (off on Low). People get a little emissive at night so you can always see them.
+- Water: `splash()` makes droplets (`p.drop`, flying up and falling back) plus foam; it replaces the old rising "smoke" when you swim, when a car sinks, and when shells hit water.
+- Tab in the background / window minimised: the game pauses AND the AudioContext is suspended (and speech cancelled); it resumes when you come back.
 
 ## 6. Traffic, police and signals
 
@@ -272,6 +293,11 @@ Scripts are in `tools/tests/`; see `tools/tests/README.md`.
 | `perf3` phone 844x390 | high 11-15 ms vs 11-25 ms before |
 | `traffic2` | avgSpeed 2.55, stuck 0 |
 | `boatpass` | 6 PASSED (big bridges); short low bridges block boats by design; a car crossed |
+| `crash` | 0 of 450 head-on runs went through a prop |
+| `aiprop` | AI overlapping props: 12 in 24000 samples (was 97) |
+| `flyt` | car, bus, truck: up to 80, tilt about 13°, down the other end |
+| `feat` | jump about 19, drops > 0 and no smoke, students board (34 → 8), crowd after a CNG crash |
+| `perf3n` (night) | same as the pushed version (about 17 ms high on PC) |
 | `bridgebus` | bus + truck, both ways, every bridge: all PASS, tilt ≤ 9.9° |
 | `turn3` | OK except node 9,2 car right (stop 311, dmg tile3) and the old 4,2 left stop |
 
@@ -309,6 +335,8 @@ perf timings are noisy; run each 2 times and compare with the pushed version on 
 - Shadow map updates every 2nd frame; the shadow pass is still the biggest cost.
 - Two trucks take small damage (dmg 6) on the short low bridges 67-73 and 70-76.
 - `turn3`: car right turn at node 9,2 gets stuck at a corner (stop 311).
+- Flyover ramps are about 13° (steeper than the 10° bridges) because the ramps must clear the crossings.
+- The crowd and students are simple: no real pathfinding round buildings.
 - The `turn3` left turn at node 4,2 stops about 14 tiles north (old, not turn-related).
 - The traffic `longOverlap` metric is noisy.
 - Ideas:
@@ -334,3 +362,8 @@ perf timings are noisy; run each 2 times and compare with the pushed version on 
   - Bridges: gap/hole fixes, ramps up to 8 tiles, slope capped at 10°, `deckPose` axle tilt for buses/trucks; new `bridgebus.mjs` test.
   - Cockpit rewritten: turning steering wheel, real gauge cluster with live needle, bus/truck big flat wheel.
   - Speed: city meshes chunked, camera far plane follows fog, shadows every 2nd frame, trees/shrubs/billboards/posters/barricades instanced per chunk (triangles about halved).
+- 2026-12-12 (3rd): AI no longer drives through dividers at side streets or through metro legs; police crossings have cut corners and turns bend round the stand.
+  - CDA Avenue flyover (2-lane road + ramps, metro on top), রেলগেট at every level crossing, 30% fewer billboards (street lamps instead), bigger airport (domestic terminal, second hangar, longer runway), helipads at airport / medical / port.
+  - Buildings: colony houses are one proper 2-4 storey building per tile (balconies, sunshades, plinth, parapet, stair room); fewer thin split lots, balconies on city buildings.
+  - On foot: sprint with stamina, jump. Angry crowd after rickshaw/CNG crashes. Sholoshahar station with food carts and students who board the shuttle.
+  - Night lights (pole lamps, shop tube lights, light pools, 4 real lights near you); sound stops when the tab is in the background; water splashes instead of smoke.

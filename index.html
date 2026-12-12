@@ -69,7 +69,7 @@
   <button id="newgame" style="display:none;margin-top:12px;background:none;border:1px solid #8d80a8;color:#c9b8e8;border-radius:20px;padding:6px 18px;cursor:pointer">Start a new game (erase save)</button>
   <div class="keys">
     <div><b>W A S D</b> / arrows — drive / walk</div><div><b>E</b> — get in / out of vehicle</div>
-    <div><b>Space</b> — handbrake</div><div><b>Shift</b> — run (on foot)</div>
+    <div><b>Space</b> — handbrake · jump (on foot)</div><div><b>Shift</b> — sprint (on foot)</div>
     <div><b>H</b> — horn</div><div><b>M</b> — city map &nbsp; <b>P</b> — pause</div>
   </div>
   <div class="note">Green ৳ markers are jobs. Stop inside one with a vehicle to start.<br>
@@ -91,7 +91,7 @@
   <div class="srow"><span>People voices</span><div class="seg" id="s-voice"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
   <div class="srow"><span>View</span><div class="seg" id="s-view"><button data-v="3d">3D</button><button data-v="2d">Classic 2D</button></div></div>
   <details><summary>Controls</summary><div class="ctl">
-    <div><b>W A S D</b> drive / walk</div><div><b>E</b> get in / out</div><div><b>Space</b> brake</div><div><b>Shift</b> run</div>
+    <div><b>W A S D</b> drive / walk</div><div><b>E</b> get in / out</div><div><b>Space</b> brake / jump</div><div><b>Shift</b> sprint</div>
     <div><b>H</b> horn</div><div><b>Q</b> fire / water</div><div><b>M</b> map</div><div><b>P</b> pause</div>
     <div><b>2</b> vehicle mission</div><div><b>V</b> camera</div><div><b>L</b> 3D / 2D</div><div><b>N</b> sound on/off</div><div><b>O</b> settings</div></div></details>
   <button id="s-close">Resume ▶</button>
@@ -180,7 +180,7 @@ function lineDist(x,y,L){let b=1e9;for(let k=0;k<L.length-1;k++)b=Math.min(b,seg
 function lineX(y,L){for(let k=0;k<L.length-1;k++){const [x1,y1]=L[k],[x2,y2]=L[k+1];if(y<=y2||k===L.length-2)return x1+(x2-x1)*(y-y1)/(y2-y1);}}
 function inPoly(x,y,P){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const [xi,yi]=P[i],[xj,yj]=P[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c;}return c;}
 // mainland outline (tile coords); everything outside is the Bay of Bengal
-const LAND=[[17,-1],[16,6],[17,10],[19,14],[20,20],[20,25],[13,28],[9.5,33],[9.5,41],[12,47],[20,50],[29,54],[32,58],[40,60],[52,60],[60,63],[70,63],[80,63],[87,67],[100,69],[MW+1,69],[MW+1,-1]];
+const LAND=[[17,-1],[16,6],[17,10],[19,14],[20,20],[20,25],[11,27],[5,30],[3.2,37],[3.2,47],[5.5,54],[13,58],[24,59.5],[32,60.5],[40,61],[52,61],[60,63],[70,63],[80,63],[87,67],[100,69],[MW+1,69],[MW+1,-1]];
 // Karnaphuli river: main channel and the eastern branch that wraps around Sitakunda Park
 const RIVER=[[69.5,-2],[70.5,10],[69.5,20],[67.6,30],[64.9,37],[61.4,43],[58.6,50],[56.6,57],[55.6,66]]; // centre moved a little east as the river got wider, so the city bank stays put
 const RIVER_E=[[63,38],[68,45],[72,52],[75,58],[77,66]];
@@ -225,8 +225,34 @@ function deckAt(b,px){const u=clamp(Math.min((px-b.S0)/(b.Rw||b.R),(b.S1-px)/(b.
 function deckY(px,py){if(!BRID)return 0;const tx=Math.floor(px/T),ty=Math.floor(py/T);if(tx<0||ty<0||tx>=MW||ty>=MH)return 0;const id=BRID[ty*MW+tx];return id<0?0:deckAt(BRIDGES[id],px);}
 // a vehicle on a ramp rests on its front and rear axles: height = their average, tilt = the slope between them
 // (long buses and trucks no longer dig their nose into the ramp or float over the top)
+// ---------- CDA Avenue flyover: a 2-lane road deck over the two middle lanes (cols 46-47), metro line above it ----------
+// Ramps at both ends start from the middle lanes at ground level; vehicles with v.fly ride on it, everything else stays on the ground.
+const FLY={x:47*T,z0:9*T,z1:45*T,H:80,R:11*T,hw:T,col:4,j0:0,j1:4};
+function flyH(px,py){if(Math.abs(px-FLY.x)>FLY.hw+10||py<FLY.z0||py>FLY.z1)return 0;const u=clamp(Math.min(py-FLY.z0,FLY.z1-py)/FLY.R,0,1);return FLY.H*u*u*(3-2*u);}
+const onFlyLane=(px,py)=>Math.abs(px-FLY.x)<FLY.hw&&py>=FLY.z0-6&&py<=FLY.z1+6;
+const levelH=v=>v&&v.fly?flyH(v.x,v.y):0;
+const vY=(v,px,py)=>v.fly?flyH(px,py):deckY(px,py);
+// AI cars in the middle lane of CDA Avenue between the two end crossings are on the flyover
+function flyAI(v){return !v.lane&&v.fi===FLY.col&&v.ti===FLY.col&&Math.min(v.fj,v.tj)>=FLY.j0&&Math.max(v.fj,v.tj)<=FLY.j1;}
+// player car: get on at a ramp foot, get off when back at ground level; the deck has railings
+function updateFlyCar(v){if(v.type==='boat'||v.alt>0){v.fly=false;return false;}
+  if(!v.fly){if(onFlyLane(v.x,v.y)&&flyH(v.x,v.y)<5&&(v.y<FLY.z0+T||v.y>FLY.z1-T))v.fly=true;}
+  else if(flyH(v.x,v.y)<3&&!onFlyLane(v.x,v.y))v.fly=false;
+  if(!v.fly){ // the low part of a ramp is a solid embankment for cars on the ground
+    const h=flyH(FLY.x,v.y),r=v.h/2+2;if(h>4&&h<52&&Math.abs(v.x-FLY.x)<FLY.hw+r){const s=v.x<FLY.x?-1:1,nx=FLY.x+s*(FLY.hw+r);const imp=Math.abs(v.speed*Math.cos(v.a));
+      v.x=nx;if(imp>2.5){damage(v,imp*2);v.speed*=-0.3;if(v===player.car){shake=8;thud();}}else v.speed*=0.95;return true;}
+    return false;}
+  if(flyH(v.x,v.y)>3){const sd=v.x<FLY.x?-1:1,d=Math.abs(v.x-FLY.x),hi=FLY.hw+2-v.h/2-1,lo=4.5+v.h/2+1; // railing outside, median barrier (and metro pillars) inside
+    if(d>hi||d<lo){v.x=FLY.x+sd*clamp(d,lo,hi);const imp=Math.abs(v.speed*Math.sin(v.a));if(imp>2){damage(v,imp*1.5);if(v===player.car){shake=6;thud();}}v.speed*=0.9;}return true;}
+  return false;}
+// level crossing gates (রেলগেট): down while the train is near; cars on the road wait behind the boom
+const GATE_N=()=>RAIL_ROW*T-14,GATE_S=()=>(RAIL_ROW+1)*T+14;
+function railGateDown(px){return typeof train!=='undefined'&&Math.abs(train.pos-px)<TRAIN_LEN/2+320&&(train.speed>0.2||train.stopT<90);}
+function railGatePush(v){if(v.fly||v.type==='boat'||v.alt>0||!railGateDown(v.x))return;const n=GATE_N(),s=GATE_S();if(v.y>n-60&&v.y<n+8&&v.y<RAIL_CY||v.y<s+60&&v.y>s-8&&v.y>RAIL_CY){
+  const north=v.y<RAIL_CY;let worst=0;for(const [cx,cy,r] of circlesOf(v)){if(tileAtP(cx,north?n-2:s+2)!==ROAD)continue;const o=north?cy+r-n:s-(cy-r);if(o>worst)worst=o;}
+  if(worst>0){v.y+=north?-worst:worst;const imp=Math.abs(v.speed*Math.sin(v.a));if(imp>3){damage(v,imp);if(v===player.car){shake=5;thud();toast('🚧 Rail gate is down — wait for the train','#ffd27a');}}v.speed*=0.5;}}}
 function deckPose(v){if(v._dkF===frame)return v._dk;v._dkF=frame;if(v.type==='boat'||v.alt>0)return v._dk=[0,0];
-  const h=Math.max(6,v.w*0.36),c=Math.cos(v.a),s=Math.sin(v.a),f=deckY(v.x+c*h,v.y+s*h),b=deckY(v.x-c*h,v.y-s*h);
+  const h=Math.max(6,v.w*0.36),c=Math.cos(v.a),s=Math.sin(v.a),f=vY(v,v.x+c*h,v.y+s*h),b=vY(v,v.x-c*h,v.y-s*h);
   return v._dk=(f||b)?[(f+b)/2,Math.atan((f-b)/(2*h))]:[0,0];}
 function deckPitch(px,py,a){const d=deckY(px+4,py)-deckY(px-4,py);return d?Math.atan(d/8*Math.cos(a)):0;}
 function bridgeLowTile(tx,ty){const id=BRID?BRID[ty*MW+tx]:-1;if(id<0)return false;const b=BRIDGES[id];return Math.min(deckAt(b,tx*T),deckAt(b,(tx+1)*T))<BOAT_CLEAR;}
@@ -235,8 +261,9 @@ const peninsula=(x,y)=>y>38&&x>riverX(y)&&x<riverEX(y);
 // port piers sticking out into the bay
 const PIERS=[[11,18,7,8],[11,19,12,13],[12,20,17,18]];
 // Shah Amanat International Airport on the west coast; runway runs along the shore
-const AIR={x0:10,x1:35,y0:28,y1:47};                       // on the bigger Patenga peninsula
-const RWY={a:[13.6,46],b:[25,28.8],w:2.6};                  // runway ~70 m long, ~9 m wide (02/20)
+const AIR={x0:4,x1:35,y0:28,y1:54};                        // on the bigger Patenga peninsula (grown onto reclaimed land)
+const RWY={a:[8.6,51.6],b:[24.6,29.3],w:2.8};               // runway ~95 m long, ~10 m wide (02/20)
+const TERM2={x0:24,x1:28,y0:49,y1:52},AHANGAR2={x0:15,x1:19,y0:50,y1:52}; // domestic terminal and a second hangar on the new land
 const TERM={x0:29,x1:34,y0:32,y1:39},TOWER={x:31,y:43};      // terminal with 3 jet bridges on its west side, control tower south of it
 const AHANGAR={x0:18,x1:22,y0:44,y1:46},ARFF={x0:24,x1:26,y0:40,y1:41},CARGO={x0:29,x1:32,y0:28,y1:29};
 // diagonal roads (smooth, drawn on top); na/nb are the road-grid intersections they join
@@ -411,6 +438,8 @@ function genMap(){
       else if(inR(AHANGAR.x0,AHANGAR.x1,AHANGAR.y0,AHANGAR.y1)){t=BLD;part[i]=P_AHANGAR;colr[i]=23;}
       else if(inR(ARFF.x0,ARFF.x1,ARFF.y0,ARFF.y1)){t=BLD;part[i]=P_ARFF;colr[i]=24;}
       else if(inR(CARGO.x0,CARGO.x1,CARGO.y0,CARGO.y1)){t=BLD;part[i]=P_CARGO;colr[i]=25;}
+      else if(inR(TERM2.x0,TERM2.x1,TERM2.y0,TERM2.y1)){t=BLD;part[i]=P_TERM;colr[i]=14;}
+      else if(inR(AHANGAR2.x0,AHANGAR2.x1,AHANGAR2.y0,AHANGAR2.y1)){t=BLD;part[i]=P_AHANGAR;colr[i]=23;}
       else t=AIRPORT;
     }
     else if(y>=38&&y<=60&&x<45&&(isSea(x-1,y)||isSea(x-2,y)||isSea(x-3,y)||isSea(x,y+1)||isSea(x,y+2))) t=SAND; // Patenga Sea Beach
@@ -607,6 +636,7 @@ const SPECIALS=[
   {type:'boat',x:0,y:30.5*T,shoreY:30,a:-Math.PI/2},{type:'boat',x:0,y:48.5*T,shoreY:48,a:-Math.PI/2}, // on the Karnaphuli
   {type:'boat',x:6*T,y:44*T,a:Math.PI/2},                                                    // Bay of Bengal, off Patenga
   {type:'plane',x:25.7*T,y:33.4*T,a:0,color:'#f4f4f4'},{type:'plane',x:25.7*T,y:36.9*T,a:0,color:'#f4f4f4'}, // airliners at the jet bridges
+  {type:'plane',x:20.6*T,y:50.9*T,a:0,color:'#1e88e5'},                                     // domestic flight at the new terminal
   {type:'firetruck',x:25*T,y:42.6*T,a:-Math.PI/2},                                           // airport fire station (ARFF)
   {type:'truck',x:123*T,y:18.6*T,a:0,color:'#4b5320'},{type:'truck',x:125.6*T,y:18.6*T,a:0,color:'#4b5320'},{type:'truck',x:128.2*T,y:18.6*T,a:0,color:'#4b5320'}, // army motor pool
   {type:'tank',x:110*T,y:21*T,a:0},                                                          // tank on show by the parade ground
@@ -646,6 +676,15 @@ function placeOnShore(){
   JETTIES=[{x:shoreX(30),y:30},{x:shoreX(48),y:48}];
   BEACH=[];for(let y=40;y<=59;y+=2){let x=0;while(x<MW&&map[y*MW+x]===WATER)x++;if(map[y*MW+x]===SAND)BEACH.push({x:x+0.6+hash(y,3,50)*1.2,y});}
 }
+// helipads: airport, Medical College Hospital (in the park next door) and the port yard; a helicopter waits on each
+const HELIPADS=[];
+function placeHelipads(){HELIPADS.length=0;
+  const okT=t=>t===PARK||t===GRASS||t===PORT||t===AIRPORT||t===FIELD;
+  const find=(cx,cy,R,name)=>{let best=null,bd=1e9;for(let y=Math.floor(cy-R);y<=cy+R;y++)for(let x=Math.floor(cx-R);x<=cx+R;x++){let ok=true;for(let a=-1;a<=1&&ok;a++)for(let b=-1;b<=1;b++)if(!okT(tileAt(x+a,y+b))||(map[(y+b)*MW+x+a]===TREE)){ok=false;break;}
+      if(!ok)continue;const d=Math.hypot(x-cx,y-cy);if(d<bd){bd=d;best={x:(x+.5)*T,y:(y+.5)*T,name};}}if(best)HELIPADS.push(best);};
+  let hx=0,hy=0,n=0;for(let i=0;i<MW*MH;i++)if(part[i]===P_HOSP){hx+=i%MW;hy+=(i/MW|0);n++;}
+  find(27.5,45.5,4,'Airport');if(n)find(hx/n,hy/n,10,'Medical College');find(14,13,6,'Port');
+  const cols=['#b0bec5','#ffffff','#1565c0'];HELIPADS.forEach((p,k)=>SPECIALS.push({type:'heli',x:p.x,y:p.y,a:0,color:cols[k%3],pad:1}));}
 function ensureSpecials(force){
   for(const s of SPECIALS){if(s.v&&vehicles.includes(s.v))continue;if(!force&&Math.hypot(s.x-player.x,s.y-player.y)<700)continue;
     const v=makeVehicle(s.type,s.x,s.y,s.a);v.keep=true;if(s.color)v.color=s.color;if(s.station)v.home={x:s.x,y:s.y,a:s.a};if(s.price){v.forSale=s.price;v.fuel=100;}vehicles.push(v);s.v=v;}
@@ -725,10 +764,10 @@ function tilePush(cx,cy,r,boat,wade){
   return[cx-ox,cy-oy];
 }
 // street props in the 3D city (poles, stalls, dividers, metro pillars) — only the player bumps into them
-function propPush(cx,cy,r){
+function propPush(cx,cy,r,hop){
   const OB=typeof R3!=='undefined'&&R3.obst;if(!OB||!use3D)return[0,0];let ox=cx,oy=cy;const seen=new Set();
   for(let ty=Math.floor((cy-r)/T);ty<=Math.floor((cy+r)/T);ty++)for(let tx=Math.floor((cx-r)/T);tx<=Math.floor((cx+r)/T);tx++){const l=OB.get(ty*MW+tx);if(!l)continue;
-    for(const b of l){if(seen.has(b))continue;seen.add(b);const nx=clamp(cx,b.x0,b.x1),ny=clamp(cy,b.y0,b.y1);let dx=cx-nx,dy=cy-ny;const d2=dx*dx+dy*dy;if(d2>=r*r)continue;
+    for(const b of l){if(seen.has(b))continue;seen.add(b);if(hop&&Math.min(b.x1-b.x0,b.y1-b.y0)<9&&Math.max(b.x1-b.x0,b.y1-b.y0)>20)continue;const nx=clamp(cx,b.x0,b.x1),ny=clamp(cy,b.y0,b.y1);let dx=cx-nx,dy=cy-ny;const d2=dx*dx+dy*dy;if(d2>=r*r)continue;
       if(d2>1e-4){const d=Math.sqrt(d2);cx+=dx/d*(r-d);cy+=dy/d*(r-d);}
       else{const dl=cx-b.x0,dr=b.x1-cx,du=cy-b.y0,dd=b.y1-cy;const m=Math.min(dl,dr,du,dd);if(m===dl)cx=b.x0-r;else if(m===dr)cx=b.x1+r;else if(m===du)cy=b.y0-r;else cy=b.y1+r;}}}
   return[cx-ox,cy-oy];
@@ -736,6 +775,8 @@ function propPush(cx,cy,r){
 function collideTiles(v){
   let tx=0,ty=0;
   const boat=v.type==='boat',wade=!boat&&(v===player.car||v.sink>0);
+  if(updateFlyCar(v)&&v.fly)return false; // up on the flyover deck: only the railings count
+  railGatePush(v);
   for(let it=0;it<2;it++)for(const [cx,cy,r] of circlesOf(v)){let [dx,dy]=tilePush(cx,cy,r,boat,wade);if(v===player.car&&!boat){const q=propPush(cx+dx,cy+dy,r);dx+=q[0];dy+=q[1];}if(dx||dy){v.x+=dx;v.y+=dy;tx+=dx;ty+=dy;}}
   const m=Math.hypot(tx,ty);
   if(m>0.2){
@@ -747,6 +788,9 @@ function collideTiles(v){
   return false;
 }
 function damage(v,amt){if(v.wreck)return;v.hp-=amt;if(v.hp<=0)explode(v);}
+// water splash: droplets fly up and fall back (z/vz) plus low white foam on the surface — not rising smoke
+function splash(x,y,n,pw){pw=pw||1;for(let k=0;k<n;k++){const a=R()*6.283,s=(0.4+R()*1.2)*pw;parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,z:3,vz:(1.6+R()*2.6)*pw,r:2,c:'#e8f6ff',life:60,max:60,drop:1});}
+  for(let k=0;k<Math.ceil(n/3);k++){const a=R()*6.283,s=R()*0.8*pw;parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,z:1.2,vz:0,r:4+R()*4*pw,c:'rgba(240,250,255,.7)',life:30,max:30});}}
 function puff(x,y,c,n,spd,r,life){for(let k=0;k<n;k++){const a=R()*6.283,s=R()*spd;parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,r:r*(.6+R()*.6),c,life,max:life});}}
 function explode(v){
   v.wreck=true;v.hp=0;v.speed=0;const wasPolice=v.ai==='police';v.ai='wreck';v.wreckT=0;
@@ -779,6 +823,7 @@ function toggleVehicle(){
   }
   if(player.car){
     const v=player.car;if(v.alt>0){toast('Land first! '+(v.type==='heli'?'(hold Shift to go down)':'(hold S to slow down)'));return;}
+    if(v.fly&&flyH(v.x,v.y)>5){toast('You cannot get out on the flyover — drive down the ramp first');return;}
     if(Math.abs(v.speed)>2&&!(v.sink>0)){toast(v.type==='plane'&&v.alt>0?'You cannot jump out of a flying plane!':'Slow down to get out!');return;}
     if(!ejectPlayer(v,false)){toast('No space to get out here');return;}
     if(mission)failMission(mission.kind==='ride'?'You left the vehicle — passenger walked away':'You left the vehicle — delivery failed');
@@ -894,7 +939,7 @@ function updateHeli(v){
   if(sink&&v.alt>0){v.alt=Math.max(0,v.alt-0.012);
     if(v.alt===0){const t=tileAtP(v.x,v.y);
       if(SOLID[t]||t===WATER||t===TUNNEL){toast('Helicopter crashed! Land on open ground.','#ff8f8f');explode(v);return;}
-      v.speed=0;toast('Landed. Press E to get out.','#7dff9b');}}
+      v.speed=0;const hp=HELIPADS.find(p=>Math.hypot(p.x-v.x,p.y-v.y)<40);toast(hp?'Perfect landing on the '+hp.name+' helipad! +৳100':'Landed. Press E to get out.','#7dff9b');if(hp&&v._padT!==hp){addMoney(100);v._padT=hp;}}}
   if(v.alt>0.15){
     if(up)v.speed=Math.min(v.max,v.speed+v.acc);else if(dn)v.speed=Math.max(-3,v.speed-v.acc);else v.speed*=0.97;
     v.a+=((rt?1:0)-(lf?1:0))*0.05;
@@ -952,7 +997,7 @@ function updateShells(){
     let hit=s.life<=0;
     if(!s.air&&!hit){if(SOLID[tileAtP(s.x,s.y)]&&tileAtP(s.x,s.y)!==WATER)hit=true;
       else for(const v of vehicles){if(v===s.owner||v.alt>0||v.wreck)continue;if(Math.hypot(v.x-s.x,v.y-s.y)<v.w/2+6){hit=true;break;}}}
-    if(hit){shells.splice(i,1);if(tileAtP(s.x,s.y)===WATER)puff(s.x,s.y,'#e8f4ff',14,3,8,40);else blast(s.x,s.y,s.owner);}
+    if(hit){shells.splice(i,1);if(tileAtP(s.x,s.y)===WATER)splash(s.x,s.y,30,1.6);else blast(s.x,s.y,s.owner);}
   }
 }
 
@@ -1636,6 +1681,7 @@ const VOICE_LINES={
   police:[['থামেন! গাড়ি থামান!','Thamen! Gari thaman!','थामेन! गाड़ी थामान!'],['এই গাড়ি, সাইড করেন!','Ei gari, side koren!','ए गाड़ी, साइड कोरेन!']],
   rider:[['ভাই, তাড়াতাড়ি যাবেন','Bhai, taratari jaben','भाई, ताड़ाताड़ि जाबेन'],['ভাড়া কত?','Bhara koto?','भाड़ा कोतो?'],['সাবধানে চালাবেন','Shabdhane chalaben','शाबधाने चालाबेन']],
   sink:[['বাঁচাও! বাঁচাও!','Bachao! Bachao!','बाँचाओ! बाँचाओ!']],
+  mob:[['ধর! ধর! ধর!','Dhor! Dhor! Dhor!','धर! धर! धर!'],['নাম গাড়ি থেকে!','Nam gari theke!','नाम गाड़ी थेके!'],['মার! পালাইতে দিস না!','Mar! Palaite dis na!','मार! पालाइते दिस ना!']],
 };
 let voiceCd=0,VOICES=null;
 // best voice the browser has: Bangla (Edge) > Hindi reading Bangla words in Devanagari (Chrome) > Indian English > any English
@@ -2091,7 +2137,7 @@ function updateTrain(){
   const cars=trainCars(),hw=CAR_LEN/2,hh=15;
   const hit=(x,y,r)=>{for(const c of cars){const nx=clamp(x,c.x-hw,c.x+hw),ny=clamp(y,c.y-hh,c.y+hh);const dx=x-nx,dy=y-ny;if(dx*dx+dy*dy<r*r)return true;}return false;};
   for(const v of vehicles){
-    if(v.type==='boat'||v.alt>0||v.wreck||Math.abs(v.y-RAIL_CY)>90)continue;
+    if(v.type==='boat'||v.alt>0||v.wreck||Math.abs(v.y-RAIL_CY)>90||levelH(v)>40)continue; // up on the flyover: the train passes underneath
     for(const [cx,cy,r] of circlesOf(v))if(hit(cx,cy,r)){
       if(tr.speed>0.5){if(v===player.car)toast('Hit by the train!','#ff8f8f');damage(v,999);}
       else{v.y+=(cy<RAIL_CY?-2:2);v.speed*=0.5;}
@@ -2156,7 +2202,11 @@ function initSignals(){SIGNALS=new Set();
     if(BRIDGES.some(b=>Y>=b.y0-1&&Y<=b.y1&&Math.min(Math.abs(X-b.x0),Math.abs(X-b.x1))<14))sc+=3;                // traffic coming off a bridge
     sc+=Math.min(4,LANDMARKS.filter(l=>Math.hypot(l.x-p.x,l.y-p.y)<12*T).length*2);                              // markets, stations, factory gates
     if(JAM_NODES.some(([a,b])=>a===i&&b===j))sc+=5;cand.push([sc+hash(i,j,402)*0.5,key]);}
-  cand.sort((a,b)=>b[0]-a[0]);for(const [,k] of cand.slice(0,7))COPS.add(k);}
+  cand.sort((a,b)=>b[0]-a[0]);for(const [,k] of cand.slice(0,7))COPS.add(k);
+  // a police crossing gets cut corners (one footpath/house tile at each corner becomes road) so big vehicles have room to turn round the stand
+  for(const k of COPS){const [i,j]=k.split(',').map(Number),p=nodePos(i,j);
+    for(const sx of[-1,1])for(const sy of[-1,1])for(let s=0.5;s<4;s++){const tx=Math.floor(p.x/T+sx*s),ty=Math.floor(p.y/T+sy*s),t=tileAt(tx,ty);if(t===ROAD)continue;
+      if(t===SIDE||t===GRASS||t===TREE||(t===BLD&&(part[ty*MW+tx]<5000||part[ty*MW+tx]>=30000))){map[ty*MW+tx]=ROAD;part[ty*MW+tx]=0;}break;}}}
 const ctrlAt=key=>SIGNALS.has(key)||COPS.has(key);
 const EXEMPT_RED=new Set(['police','ambulance','firetruck','tank','boat','plane','jet','heli']);
 // you drove into a signalled crossing on red: a fine from the traffic camera, or a star if police see it
@@ -2190,7 +2240,11 @@ function drawSignals2D(inView){
 // curved turns: a vehicle leaves its lane some way before the junction and follows a curve into the next lane (long buses swing wide)
 const turnD=v=>clamp(v.w*0.55+12,30,96);
 function bez(t,a,b,c){const u=1-t;return{x:u*u*a.x+2*u*t*b.x+t*t*c.x,y:u*u*a.y+2*u*t*b.y+t*t*c.y,tx:2*u*(b.x-a.x)+2*t*(c.x-b.x),ty:2*u*(b.y-a.y)+2*t*(c.y-b.y)};}
-function startTurn(v,tg){const nb=neighbors(v.ti,v.tj).filter(([a,b])=>!(a===v.fi&&b===v.fj));const n=nb.length?pick(nb):[v.fi,v.fj];const d=turnD(v);
+function startTurn(v,tg){const nb=neighbors(v.ti,v.tj).filter(([a,b])=>!(a===v.fi&&b===v.fj));let n=nb.length?pick(nb):[v.fi,v.fj];const d=turnD(v);
+  const inFly=v.ti===FLY.col&&v.tj>FLY.j0&&v.tj<FLY.j1;
+  if(inFly&&v.fly){const st=[FLY.col,v.tj+(v.tj-v.fj)];if(nb.some(([a,b])=>a===st[0]&&b===st[1])){n=st;}} // up on the flyover: no turning off in the middle
+  if(inFly&&n[0]===FLY.col&&v.fi!==FLY.col)v.lane=1;   // turning onto CDA Avenue under the flyover: use the outer lane
+  if(n[0]===FLY.col&&v.ti===FLY.col&&v.fi!==FLY.col&&((v.tj===FLY.j0&&n[1]>v.tj)||(v.tj===FLY.j1&&n[1]<v.tj)))v.lane=R()<0.6?0:1; // many take the flyover
   if(!nb.length){v.pendingN=n;return;} // dead end: turn round at the junction the old way
   const nx={fi:v.ti,fj:v.tj,ti:n[0],tj:n[1],t:d,lane:v.lane};const p2=trafficTarget(nx);nx.t=0;const B0=trafficTarget(nx);
   const A=trafficTarget(Object.assign({},v,{t:tg.L}));const p0={x:tg.x,y:tg.y};
@@ -2199,19 +2253,24 @@ function startTurn(v,tg){const nb=neighbors(v.ti,v.tj).filter(([a,b])=>!(a===v.f
   if(Math.abs(cr)<0.2)p1={x:(A.x+B0.x)/2,y:(A.y+B0.y)/2};
   else{const k=((B0.x-A.x)*B0.dy-(B0.y-A.y)*B0.dx)/cr;p1={x:A.x+tg.dx*k,y:A.y+tg.dy*k};}
   let len=0,q=p0;for(let i=1;i<=8;i++){const b=bez(i/8,p0,p1,p2);len+=Math.hypot(b.x-q.x,b.y-q.y);q=b;}
+  // a traffic police stand in the middle: bend the curve so the whole vehicle clears it
+  if(COPS.has(v.ti+','+v.tj)){const c=nodePos(v.ti,v.tj),need=6+v.h/2+3;let dm=1e9,bm=null;for(let i=0;i<=16;i++){const b=bez(i/16,p0,p1,p2),d=Math.hypot(b.x-c.x,b.y-c.y);if(d<dm){dm=d;bm=b;}}
+    if(dm<need){let ux=bm.x-c.x,uy=bm.y-c.y,ul=Math.hypot(ux,uy);if(ul<1){ux=-tg.dy;uy=tg.dx;ul=1;}p1={x:p1.x+ux/ul*(need-dm)*2.2,y:p1.y+uy/ul*(need-dm)*2.2};
+      len=0;q=p0;for(let i=1;i<=8;i++){const b=bez(i/8,p0,p1,p2);len+=Math.hypot(b.x-q.x,b.y-q.y);q=b;}}}
   v.turn={p0,p1,p2,len:Math.max(1,len),s:0,n,d};}
 function updateTraffic(v){
+  v.fly=flyAI(v);
   let tg=trafficTarget(v);let blocked=false;const look=v.w/2+26;
   if(v.turn){const b=bez(Math.min(1,v.turn.s),v.turn.p0,v.turn.p1,v.turn.p2),l=Math.hypot(b.tx,b.ty)||1;tg={x:b.x,y:b.y,a:Math.atan2(b.ty,b.tx),dx:b.tx/l,dy:b.ty/l,L:tg.L};}
-  const check=(o,ow)=>{const rx=o.x-v.x,ry=o.y-v.y;const f=rx*tg.dx+ry*tg.dy;if(f<=0||f>look+ow)return;if(Math.abs(rx*tg.dy-ry*tg.dx)<22){blocked=true;v.blocker=o;}};
+  const lv=levelH(v);const check=(o,ow)=>{if(Math.abs(levelH(o)-lv)>30)return;const rx=o.x-v.x,ry=o.y-v.y;const f=rx*tg.dx+ry*tg.dy;if(f<=0||f>look+ow)return;if(Math.abs(rx*tg.dy-ry*tg.dx)<22){blocked=true;v.blocker=o;}};
   for(const o of vehicles){if(o===v||o.alt>0||o.type==='boat')continue;if(Math.abs(o.x-v.x)>130||Math.abs(o.y-v.y)>130)continue;check(o,o.w/2);}
-  if(!player.car)check(player,8);
+  if(!player.car&&!v.fly)check(player,8);
   // wait at the level crossing while a train is near
-  if(tileAtP(v.x,v.y)!==RAIL){const ax=v.x+tg.dx*(v.w/2+34),ay=v.y+tg.dy*(v.w/2+34);
+  if(!v.fly&&tileAtP(v.x,v.y)!==RAIL){const ax=v.x+tg.dx*(v.w/2+34),ay=v.y+tg.dy*(v.w/2+34);
     if(tileAtP(ax,ay)===RAIL&&Math.abs(train.pos-ax)<TRAIN_LEN/2+320&&(train.speed>0.2||train.stopT<90))blocked=true;}
   // red light ahead? stop at the line (emergency vehicles go through)
   let sigTogo=null;
-  if(ctrlAt(v.ti+','+v.tj)&&!EXEMPT_RED.has(v.type)){const axis=v.fj===v.tj?'h':v.fi===v.ti?'v':null;
+  if(ctrlAt(v.ti+','+v.tj)&&!EXEMPT_RED.has(v.type)&&!(v.fly&&v.tj>FLY.j0&&v.tj<FLY.j1)){const axis=v.fj===v.tj?'h':v.fi===v.ti?'v':null;
     if(axis){const st=sigState(axis),togo=tg.L-crossHalf(axis,v.ti,v.tj)-8-v.w/2-v.t;
       if(st!=='g'&&togo>-3&&togo<150&&!(st==='y'&&togo<30))sigTogo=togo;}}
   v.queued=sigTogo!==null||(blocked&&!!v.blocker&&!!v.blocker.queued);
@@ -2234,7 +2293,7 @@ function vehicleCollisions(){
       const aDyn=a.ai!=='traffic',bDyn=b.ai!=='traffic';if(!aDyn&&!bDyn)continue;
       if((a===player.car&&squeezer(a)&&!bDyn)||(b===player.car&&squeezer(b)&&!aDyn))continue; // bikes & rickshaws slip between cars
       if((a.ai==='racer'&&b!==player.car)||(b.ai==='racer'&&a!==player.car))continue; // rival racers weave through traffic
-      if(a.alt>0||b.alt>0||(a.type==='boat')!==(b.type==='boat'))continue;
+      if(a.alt>0||b.alt>0||(a.type==='boat')!==(b.type==='boat')||Math.abs(levelH(a)-levelH(b))>30)continue;
       if(Math.abs(a.x-b.x)>(a.w+b.w)/2+6||Math.abs(a.y-b.y)>(a.w+b.w)/2+6)continue;
       let hit=false;
       for(const [ax,ay,ar] of circlesOf(a))for(const [bx,by,br] of circlesOf(b)){
@@ -2248,15 +2307,56 @@ function vehicleCollisions(){
       const isP=a===player.car||b===player.car;const other=a===player.car?b:a;
       const tk=v=>v.type==='tank'?0.15:(a.type==='tank'||b.type==='tank')?4:1; // tanks crush, barely get hurt
       if(imp>(a.type==='tank'||b.type==='tank'?1.5:3)){damage(a,imp*1.6*tk(a));damage(b,imp*1.6*tk(b));if(isP){shake=Math.min(12,imp*1.4);thud();}
-        if(isP&&other.ai==='police'&&player.car.hurtCd!==frame){addWanted(1,'Rammed police');}}
+        if(isP&&other.ai==='police'&&player.car.hurtCd!==frame){addWanted(1,'Rammed police');}
+        if(isP&&(mobType(other)||(mobType(player.car)&&imp>4)))startMob(other.x,other.y,mobType(other)?'You crashed into a '+(other.type==='cng'?'CNG':'rickshaw'):'Your '+(player.car.type==='cng'?'CNG':'rickshaw')+' crashed');}
       for(const v of[a,b])if(v.ai==='traffic'&&imp>1.2){v.ai='parked';v.speed=0;}
       if(aDyn)a.speed*=0.7;if(bDyn)b.speed*=0.7;
     }
   }
 }
+// ---------- angry crowd: crash a rickshaw / CNG (or hit one) and the public pulls you out and beats you; run! ----------
+const MOB={on:false,t:0,cd:0};
+function startMob(x,y,why){if(MOB.on||MOB.cd>0||state!=='play'||player.train)return;
+  if(tileAtP(x,y)===WATER)return;MOB.on=true;MOB.t=0;MOB.cd=60*40;let n=0;
+  for(let k=0;k<40&&n<7;k++){const a=R()*6.283,d=70+R()*90,px=x+Math.cos(a)*d,py=y+Math.sin(a)*d;if(SOLID[tileAtP(px,py)]||tileAtP(px,py)===WATER)continue;
+    peds.push({x:px,y:py,dir:0,sp:2.2+R()*0.5,shirt:pick(SHIRTS),down:0,flee:0,a:0,walk:0,mob:1,beat:0});n++;}
+  const v=player.car;if(v&&v.type!=='boat'&&!(v.alt>0)&&!v.fly){v.speed=0;ejectPlayer(v,false);toast('😡 '+why+' — the crowd pulled you out! RUN! (hold Shift)','#ff8f8f');}
+  else toast('😡 '+why+' — an angry crowd is coming! RUN! (hold Shift)','#ff8f8f');
+  shout('mob',x,y,true);shake=6;}
+function updateMob(){if(MOB.cd>0&&!MOB.on)MOB.cd--;if(!MOB.on)return;MOB.t++;let near=0;const me=player.car||player;
+  for(const p of peds){if(!p.mob)continue;const dx=me.x-p.x,dy=me.y-p.y,d=Math.hypot(dx,dy)||1;p.a=Math.atan2(dy,dx);
+    if(d<420)near++;
+    if(d>13){const sp=player.car?Math.min(p.sp,1.2):p.sp;let nx=p.x+dx/d*sp,ny=p.y+dy/d*sp;if(!SOLID[tileAtP(nx,ny)]&&tileAtP(nx,ny)!==WATER){p.x=nx;p.y=ny;}p.walk+=sp*0.4;p.beat=0;}
+    else if(!player.car){p.beat++;if(p.beat%34===12&&player.hurtCd<=0&&!(player.jz>0)){player.hp-=4+R()*3;player.hurtCd=26;shake=7;thud();if(R()<0.4)shout('mob',p.x,p.y);}}}
+  if(MOB.t%240===120)shout('mob',me.x,me.y);
+  if(MOB.t>60*16||near===0||(player.car&&MOB.t>60*4&&Math.abs(player.car.speed)>3)){MOB.on=false;for(const p of peds)if(p.mob){p.mob=0;p.beat=0;p.sp=0.6;p.flee=0;p.dir=R()*4|0;}
+    if(player.hp>0)toast(near===0?'You got away from the crowd 😮‍💨':'The crowd calmed down','#7dff9b');}}
+const mobType=v=>v&&(v.type==='rickshaw'||v.type==='cng');
+// ---------- Sholoshahar Station: the university shuttle stop. Students wait in groups (adda), drink tea at the food carts,
+// and board when the train stops; new students keep arriving between trains ----------
+const STU_N=34;
+const SHOLO_CARTS=[[-4.2,'চা'],[-3.0,'ফুচকা'],[-1.8,'ঝালমুড়ি'],[-0.6,'সিঙ্গারা'],[3.2,'ভাপা পিঠা'],[4.4,'ডাব'],[5.6,'চটপটি']]; // x offsets (tiles) from the station centre, on the row south of the platform
+function stuSpot(){const s=STATIONS[2],plat=R()<0.65;if(plat)return{x:s.x+(R()*8.4-4.2)*T,y:(RAIL_ROW+1.5)*T+(R()-.5)*18,plat:1};
+  const c=pick(SHOLO_CARTS);return{x:s.x+c[0]*T+(R()-.5)*30,y:(RAIL_ROW+2.5)*T+12+R()*16,plat:0,cart:1};}
+function newStudent(arrive){const p=stuSpot();const st={x:p.x,y:p.y,tx:p.x,ty:p.y,dir:0,sp:0.8,shirt:pick(['#1e88e5','#e53935','#f5f5f5','#2e7d32','#6d4c41','#ffb300','#8e24aa','#00897b','#37474f']),down:0,flee:0,a:R()*6.28,walk:0,stu:1,
+    sit:p.plat&&R()<0.25,cup:p.cart||R()<0.2,style:R()<0.5?'shirt':R()<0.6?'kurta':'saree',id:R()*1e4|0};
+  if(arrive){st.x=STATIONS[2].x+(R()<0.5?1.1:5.5)*T;st.y=(RAIL_ROW+3.6)*T;st.sit=false;}return st;}
+function initStation(){for(let k=0;k<STU_N;k++)peds.push(newStudent(false));}
+function updateStation(){const s=STATIONS[2],atSt=train.stopT>40&&Math.abs(train.pos-s.x)<T;let n=0;const me=player.car||player;
+  for(let i=peds.length-1;i>=0;i--){const p=peds[i];if(!p.stu)continue;n++;
+    if(atSt&&p.y<(RAIL_ROW+2)*T+30&&!p.board&&R()<0.03)p.board=1;                 // the shuttle is in: students on the platform get on
+    if(p.board){p.sit=false;p.cup=false;const ty=RAIL_CY+12,dx=0,dy=ty-p.y;p.a=-Math.PI/2;if(Math.abs(dy)>3){p.y+=Math.sign(dy)*1.3;p.walk+=0.5;}else{peds.splice(i,1);n--;}
+      if(!atSt&&p.board){p.board=0;}continue;}
+    const dx=p.tx-p.x,dy=p.ty-p.y,d=Math.hypot(dx,dy);
+    if(d>2){p.x+=dx/d*p.sp;p.y+=dy/d*p.sp;p.a=Math.atan2(dy,dx);p.walk+=p.sp*0.4;}
+    else{ // chatting: turn towards the nearest friend now and then
+      if(frame%90===(p.id%90)){let best=null,bd=60;for(const q of peds)if(q!==p&&q.stu){const e=Math.hypot(q.x-p.x,q.y-p.y);if(e<bd){bd=e;best=q;}}if(best)p.a=Math.atan2(best.y-p.y,best.x-p.x);}}}
+  if(!atSt&&n<STU_N&&frame%70===0)peds.push(newStudent(true));                    // more students arrive for the next train
+  if(Math.hypot(me.x-s.x,me.y-(RAIL_ROW+2)*T)<320&&frame%600===300)shout(R()<0.5?'tea':'chat',s.x,(RAIL_ROW+2)*T);}
 function updatePeds(){
   const dirs=[[1,0],[0,1],[-1,0],[0,-1]];
   for(const p of peds){
+    if(p.mob||p.stu)continue; // the angry crowd moves in updateMob, students in updateStation
     if(p.down>0){p.down--;if(p.down===0)p.flee=200;continue;}
     let sp=p.sp;if(p.flee>0){p.flee--;sp=2.3;}
     const [dx,dy]=dirs[p.dir];const nx=p.x+dx*sp,ny=p.y+dy*sp;
@@ -2270,7 +2370,7 @@ function updatePeds(){
     for(const p of peds){if(p.down>0)continue;if(Math.abs(p.x-v.x)>v.w||Math.abs(p.y-v.y)>v.w)continue;
       for(const [cx,cy,r] of circlesOf(v)){const d=Math.hypot(p.x-cx,p.y-cy);if(d<r+7){
         p.down=170;p.a=R()*6.28;const k=(r+12-d);p.x+=(p.x-cx)/(d||1)*k;p.y+=(p.y-cy)/(d||1)*k;
-        if(v===player.car){v.speed*=0.85;if(pedHitCd<=0){addWanted(1,'Hit a pedestrian');pedHitCd=120;sfxCrash(3);const w=peds.find(q=>q!==p&&!q.down&&Math.hypot(q.x-p.x,q.y-p.y)<250);shout('hit',w?w.x:p.x,w?w.y:p.y,true);}}
+        if(v===player.car){v.speed*=0.85;if(mobType(v)||R()<0.35)startMob(p.x,p.y,'You hit a pedestrian');if(pedHitCd<=0){addWanted(1,'Hit a pedestrian');pedHitCd=120;sfxCrash(3);const w=peds.find(q=>q!==p&&!q.down&&Math.hypot(q.x-p.x,q.y-p.y)<250);shout('hit',w?w.x:p.x,w?w.y:p.y,true);}}
         break;}}
     }
   }
@@ -2281,10 +2381,17 @@ function updateOnFoot(){
   const ta=window.TAXIS;if(ta&&ta.on){const l=Math.hypot(ta.x,ta.y);if(l>0.15){mx=ta.x;my=ta.y;amt=clamp((l-0.15)/0.6,0.35,1);}else{mx=0;my=0;}}
   // in the 3D chase view, forward means "away from the camera", not north
   if((mx||my)&&use3D&&R3.camMode!==2&&R3.camYaw!==undefined){const Y=R3.camYaw(),f=-my,r=mx;mx=Math.cos(Y)*f-Math.sin(Y)*r;my=Math.sin(Y)*f+Math.cos(Y)*r;}
-  const wasSwim=player.swim;const swim=player.swim=tileAtP(player.x,player.y)===WATER;if(swim!==!!wasSwim&&snd)sfxSplash(swim);
-  if(mx||my){const l=Math.hypot(mx,my);const run=keys.ShiftLeft||keys.ShiftRight||amt>0.95&&ta&&ta.on&&Math.hypot(ta.x,ta.y)>0.97;const sp=(swim?(run?1.4:1):(run?2.6:1.5))*amt;player.x+=mx/l*sp;player.y+=my/l*sp;player.a+=wrapA(Math.atan2(my,mx)-player.a)*0.3;player.walk+=sp*(swim?0.22:0.4);}
-  if(swim&&frame%(mx||my?10:30)===0)puff(player.x-Math.cos(player.a)*8,player.y-Math.sin(player.a)*8,'rgba(230,245,255,.8)',2,.4,6,40);
-  const [dx,dy]=tilePush(player.x,player.y,9,false,true);player.x+=dx;player.y+=dy;{const q=propPush(player.x,player.y,7);player.x+=q[0];player.y+=q[1];}
+  const wasSwim=player.swim;const swim=player.swim=tileAtP(player.x,player.y)===WATER;if(swim!==!!wasSwim){if(snd)sfxSplash(swim);if(swim)splash(player.x,player.y,14);}
+  // jump (Space): about 1.3 m up, you can hop over road dividers and barriers
+  if(player.stam===undefined)player.stam=100;
+  if(keys.Space&&!player._jHeld&&!swim&&!(player.jz>0)){player.jz=0.01;player.jv=3.3;if(snd)sfxStep&&sfxStep();}player._jHeld=!!keys.Space;
+  if(player.jz>0){player.jz+=player.jv;player.jv-=0.3;if(player.jz<=0){player.jz=0;player.jv=0;if(snd)sfxStep&&sfxStep();}}
+  if(mx||my){const l=Math.hypot(mx,my);const want=keys.ShiftLeft||keys.ShiftRight||amt>0.95&&ta&&ta.on&&Math.hypot(ta.x,ta.y)>0.97;
+    if(player.tired&&player.stam>30)player.tired=false;const run=want&&!player.tired;if(run&&!swim){player.stam-=0.32;if(player.stam<=0){player.stam=0;player.tired=true;toast('Out of breath!','#ffd27a');}}
+    const sp=(swim?(run?1.4:1):(run?3.1:1.5))*amt;player.x+=mx/l*sp;player.y+=my/l*sp;player.a+=wrapA(Math.atan2(my,mx)-player.a)*0.3;player.walk+=sp*(swim?0.22:0.4);}
+  if(swim&&frame%(mx||my?7:40)===0)splash(player.x+Math.cos(player.a)*6,player.y+Math.sin(player.a)*6,mx||my?6:2,mx||my?0.8:0.4); // arm strokes throw up water
+  if(!((mx||my)&&(keys.ShiftLeft||keys.ShiftRight)))player.stam=Math.min(100,(player.stam||0)+0.3);
+  const [dx,dy]=tilePush(player.x,player.y,9,false,true);player.x+=dx;player.y+=dy;{const q=propPush(player.x,player.y,7,player.jz>6);player.x+=q[0];player.y+=q[1];}
   if(player.hurtCd>0)player.hurtCd--;
   for(const v of vehicles){if(v.alt>0||Math.abs(v.x-player.x)>v.w||Math.abs(v.y-player.y)>v.w)continue;
     for(const [cx,cy,r] of circlesOf(v)){const ddx=player.x-cx,ddy=player.y-cy,d=Math.hypot(ddx,ddy)||0.01,o=r+9-d;if(o>0){
@@ -2309,10 +2416,10 @@ const SINK_T=60*6;
 function updateSink(v){
   if(v.type==='boat'||v.alt>0||v.sunk)return;
   if(!(v.sink>0)){if(tileAtP(v.x,v.y)!==WATER)return;
-    v.sink=0.001;puff(v.x,v.y,'#e8f4ff',22,3.5,9,45);if(Math.hypot(v.x-player.x,v.y-player.y)<700)sfxSplash(true);if(v===player.car)shout('sink',undefined,undefined,true);v.speed*=0.5;
+    v.sink=0.001;splash(v.x,v.y,40,1.8);if(Math.hypot(v.x-player.x,v.y-player.y)<700)sfxSplash(true);if(v===player.car)shout('sink',undefined,undefined,true);v.speed*=0.5;
     if(v===player.car){toast('🌊 Your '+VNAME[v.type]+' is sinking! Press E to get out!','#ff6b6b');shake=10;thud();failMission('Vehicle sank — job failed');}}
   v.sink=Math.min(1,v.sink+1/SINK_T);v.speed*=0.9;
-  if(frame%6===0)puff(v.x+(R()-.5)*v.w*0.6,v.y+(R()-.5)*v.h*0.6,'rgba(230,245,255,.85)',1,.3,4+v.sink*4,35);
+  if(frame%8===0)splash(v.x+(R()-.5)*v.w*0.6,v.y+(R()-.5)*v.h*0.6,3,0.5); // bubbles and little splashes, no smoke
   if(v.sink>=1){v.sunk=true;v.sunkT=0;v.wreck=true;v.hp=0;v.speed=0;v.ai='sunk';
     if(v.owned){const i=garage.findIndex(g=>g.type===v.type&&g.color===v.color);if(i>=0){garage.splice(i,1);toast('Your own '+VNAME[v.type]+' sank','#ff8f8f');saveGame(true);}}
     if(player.car===v){player.car=null;player.x=v.x;player.y=v.y;drowned();}}
@@ -2390,7 +2497,7 @@ function update(){
   if(pc){player.x=pc.x;player.y=pc.y;player.a=pc.a;}
   else if(player.train){player.x=train.pos;player.y=RAIL_CY;player.a=train.dir>0?0:Math.PI;}
   else if(!overlay)updateOnFoot();
-  updatePeds();
+  updatePeds();updateMob();updateStation();
   managePolice();
   // jobs & mission
   const me=pc||player;const slow=pc&&Math.abs(pc.speed)<1.5;
@@ -2405,7 +2512,8 @@ function update(){
   }
   if(footHintCd>0)footHintCd--;
   if(mapView.wp&&dist(me,mapView.wp)<80){toast('📍 You reached '+mapView.wp.n,'#ff9be7');chime();mapView.wp=null;}
-  for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.x+=p.vx;p.y+=p.vy;p.vx*=.95;p.vy*=.95;p.r*=1.012;if(--p.life<=0)parts.splice(i,1);}
+  for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.x+=p.vx;p.y+=p.vy;p.vx*=.95;p.vy*=.95;p.r*=1.012;
+    if(p.vz!==undefined){p.z+=p.vz;p.vz-=0.2;if(p.z<0.5){if(p.drop){parts.splice(i,1);continue;}p.z=0.5;p.vz=0;}}if(--p.life<=0)parts.splice(i,1);}
   for(let i=skids.length-1;i>=0;i--){if(--skids[i].life<=0)skids.splice(i,1);}
   for(let i=msgs.length-1;i>=0;i--){if(--msgs[i].t<=0)msgs.splice(i,1);}
   if(frame%60===0)cleanup();
@@ -3212,7 +3320,7 @@ function drawBigMap(){
       ['Rank',RANKS[rankIdx()][0]+' ('+xp()+' XP)'],['Vehicle missions completed',stats.missions||0],['Races won',stats.racesWon||0],['Best race time',raceBest?raceBest.toFixed(1)+' s':'—'],
       ['Fish caught',stats.fish||0],['Story',storyDone()?'Complete 🏆':'Chapter '+(story.ch+1)+' of '+STORY.length],['Shutki packets found',found.size+' / 50'],['Home',(HOUSES.find(h=>h.id===homeId&&h.owned)||{n:'—'}).n],['Own vehicles',garage.length?garage.map(g=>VNAME[g.type]).join(', '):'—'],
       ['Times busted',stats.busted],['Times knocked out',stats.ko]]
-    :[['W A S D / arrows','Drive / walk / fly'],['E','Get in / out, board the train'],['Space','Handbrake · helicopter up'],['Shift','Run · helicopter down'],
+    :[['W A S D / arrows','Drive / walk / fly'],['E','Get in / out, board the train'],['Space','Handbrake · jump on foot · helicopter up'],['Shift','Sprint on foot · helicopter down'],
       ['Q','Tank cannon · jet missile · fire hose'],['H','Horn'],['1 / 2','After getting in: free ride / start mission'],['X','Cancel the vehicle mission'],['R','Start a street race (at the 🏁 on Link Road)'],['G','Fish from a boat (at the 🫧 bubbles)'],
       ['B / C','At a house: buy / sleep & save · change clothes'],['2','Start a mission for the vehicle you are in'],['T','Talk — story chapters (📖)'],['U','Mod Shop (your own vehicle)'],['N','Sound on / off'],['L','Switch 3D / classic 2D view'],['V · wheel','3D camera view · zoom'],['M','Map (drag, scroll, click = waypoint)'],['P','Pause']];
     ctx.font='16px Segoe UI, sans-serif';
@@ -3235,7 +3343,7 @@ function drawHUD(){
   const bx=touchUI?150:20,by=VH-50;ctx.textAlign='left';ctx.font='bold 14px Segoe UI, sans-serif';
   let vl;
   if(player.train)vl=train.stopT>0?'On the train · stopped — E to get off':'On the train · next: '+STATIONS[train.next].n;
-  else if(!player.car)vl='On foot — press E near a vehicle';
+  else if(!player.car)vl=MOB.on?'😡 RUN from the crowd! Hold Shift to sprint':'On foot — E: vehicle · Shift: run · Space: jump';
   else{const v=player.car;vl=VNAME[v.type]+'  ·  '+Math.round(Math.abs(v.speed)*(v.alt>0&&v.type!=='heli'?35:12))+' km/h';
     if(v.type==='plane'||v.type==='jet')vl+=v.alt>0?'  ·  ALT '+Math.round(v.alt*1500)+' m':'  ·  hold W to take off';
     if(v.type==='heli')vl+=v.alt>0?'  ·  ALT '+Math.round(v.alt*400)+' m':'  ·  hold Space to lift off';
@@ -3246,6 +3354,7 @@ function drawHUD(){
   ctx.fillStyle='#fff';ctx.fillText(vl,bx,by-14);
   ctx.fillStyle='#333';ctx.fillRect(bx,by,230,10);ctx.fillStyle=hp>50?'#4dff88':hp>25?'#ffd23f':'#ff4d4d';ctx.fillRect(bx,by,230*clamp(hp/100,0,1),10);
   ctx.fillStyle='#bbb';ctx.font='11px Segoe UI, sans-serif';ctx.fillText(player.car?'Vehicle health':'Health',bx,by+24);
+  if(!player.car&&!player.train&&(player.stam??100)<100){ctx.fillStyle='#333';ctx.fillRect(bx+120,by+16,110,5);ctx.fillStyle=player.tired?'#ff7043':'#ffd54f';ctx.fillRect(bx+120,by+16,110*player.stam/100,5);ctx.fillStyle='#bbb';ctx.fillText('Run',bx+92,by+24);}
   // mission panel (pushed below the money on narrow screens)
   const MY=VW<760?96:0;
   ctx.textAlign='center';
@@ -3410,7 +3519,7 @@ document.getElementById('newgame').onclick=()=>{if(confirm('Erase your saved gam
 let hadSave=false;
 
 function initWorld(){
-  genMap();widenMainRoads();softenShores();buildShores();buildBridges();buildWalls();buildRoadGraph();initSignals();placeOnShore();buildMini();
+  genMap();widenMainRoads();softenShores();buildShores();buildBridges();buildWalls();buildRoadGraph();initSignals();placeHelipads();placeOnShore();buildMini();
   const s=AGRABAD;player.x=s.x;player.y=s.y;player.a=Math.PI/2;
   vehicles.push(makeVehicle('cng',37.6*T,38.6*T,Math.PI/2));
   ensureSpecials(true);
@@ -3422,13 +3531,20 @@ function initWorld(){
   for(let k=0;k<40;k++)spawnTraffic(false);
   for(let k=0;k<75;k++)peds.push(spawnPed(false));
   for(let k=0;k<14;k++)peds.push(spawnPed(false,MARKET)); // busy bazar crowd
+  initStation();
   while(jobs.length<3)jobs.push(newJob());
   cam.x=player.x;cam.y=player.y;cam.z=1;
 }
 initWorld();
 {const pb=document.getElementById('play');pb.disabled=false;pb.textContent='PLAY';document.getElementById('loadbar').style.display='none';}
 // leaving the tab (or locking the phone) pauses the game so nothing happens while you are away
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='play'&&!paused){paused=true;for(const k in keys)keys[k]=false;}});
+// tab in the background (or window minimised): the game pauses AND every sound stops at once (the frame loop no longer runs,
+// so the engine/rain/crowd loops would otherwise keep playing). Sound comes back when you return; the game stays paused until you unpause.
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){if(state==='play'&&!paused){paused=true;for(const k in keys)keys[k]=false;}
+    try{if(snd)snd.m.gain.cancelScheduledValues(0),snd.m.gain.value=0;}catch(e){}try{if(AC&&AC.state==='running')AC.suspend();}catch(e){}try{window.speechSynthesis&&speechSynthesis.cancel();}catch(e){}}
+  else{try{if(AC&&AC.state==='suspended')AC.resume();}catch(e){}}});
+addEventListener('pagehide',()=>{try{if(AC)AC.suspend();}catch(e){}});
 if(hadSave){document.getElementById('play').textContent='CONTINUE';document.getElementById('newgame').style.display='inline-block';}
 requestAnimationFrame(loop);
 </script>

@@ -23,6 +23,9 @@ These scripts open the game in headless Google Chrome, run JavaScript inside it 
 | `boatpass.mjs PROF` | Sends a speedboat under every bridge, then drives a car over one bridge. | every bridge PASSED |
 | `shots.mjs PROF tag list` | Takes screenshots from preset camera spots (air, army, garm, east, bridge, bus, truck, car, police, ...). The output is `s_<tag>_<name>.jpg`. | Look at them |
 | `tcrop.mjs PROF tag x0 y0 x1 y1` | Renders the 2D top-down map for a tile rectangle, for example `tcrop.mjs PROF full 0 0 160 72`. | Look at it |
-
-Syntax check for the big inline script:
-`awk '/^<script>$/{f=1;next}/<\/script>/{f=0}f' index.html > x.js; node --check x.js`
+| `perf3.mjs PROF [w h]` / `perf3n.mjs` | Median render time with `gl.finish` (more stable than perf2); `perf3n` measures at night (street lights on). Set `URL=` to compare with another copy. | close to the pushed version |
+| `bridgebus.mjs PROF` | Drives a bus and a truck over every bridge both ways; reports tilt, jerk, stops and damage. | all PASS, tilt below 10° |
+| `crash.mjs PROF` | Drives a car, bus and CNG head-on at 150 solid props (barricades, walls, poles, cop stands). | `through` 0 |
+| `aiprop.mjs PROF` | Runs AI traffic and counts how often an AI vehicle overlaps a solid prop or building. | `hit` very small (about 12 in 24000) |
+| `flyt.mjs PROF` | Drives a car, bus and truck up and over the CDA Avenue flyover; counts AI cars using it. | maxH 80, tilt about 13°, end at the far junction |
+| `feat.mjs PROF` | Jump height, sprint stamina, swim splash (droplets, no smoke), students boarding at Sholoshahar, crowd after a CNG crash. | jumpMax about 18-23, drops > 0, smoke 0, mob true |

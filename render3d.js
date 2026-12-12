@@ -151,8 +151,8 @@ function wallOf(color,st){const W_=col('#ffffff');return st===1?col('#f6efe9').c
   st===3?col(color).clone().lerp(W_,0.25).multiplyScalar(0.92).getStyle():col(color).clone().lerp(W_,0.38).getStyle();}
 // most one-tile houses in the normal blocks are really two narrow buildings side by side, each with its own height and colour
 function bLots(g,h){const x0=g.x0*T+3,x1=(g.x1+1)*T-3,z0=g.y0*T+3,z1=(g.y1+1)*T-3,color=ROOF[g.c]||'#c9b79c';
-  if(g.id>=5000||g.n!==1||hash(g.id,6,95)>0.97)return[{x0,x1,z0,z1,h,hid:g.id,color}];
-  const f=0.4+hash(g.id,8,97)*0.2,h2=FLOOR*(2+Math.floor(hash(g.id,9,98)*6)),c2=ROOF[(g.c+1+Math.floor(hash(g.id,10,99)*(NROOF-1)))%NROOF]||color,hid=g.id+70000;
+  if(g.id>=5000||g.n!==1||hash(g.id,6,95)>0.35)return[{x0,x1,z0,z1,h,hid:g.id,color}];  // most lots are one proper building now (narrow slivers looked unreal)
+  h=Math.min(h,FLOOR*3);const f=0.4+hash(g.id,8,97)*0.2,h2=FLOOR*(2+Math.floor(hash(g.id,9,98)*2)),c2=ROOF[(g.c+1+Math.floor(hash(g.id,10,99)*(NROOF-1)))%NROOF]||color,hid=g.id+70000;
   if(hash(g.id,7,96)<0.5){const m=x0+(x1-x0)*f;return[{x0,x1:m-0.6,z0,z1,h,hid:g.id,color},{x0:m+0.6,x1,z0,z1,h:h2,hid,color:c2}];}
   const m=z0+(z1-z0)*f;return[{x0,x1,z0,z1:m-0.6,h,hid:g.id,color},{x0,x1,z0:m+0.6,z1,h:h2,hid,color:c2}];}
 function buildCity(scene){
@@ -182,6 +182,17 @@ function buildCity(scene){
         const slab=col(wall).clone().multiplyScalar(st===1?1.06:0.9).getStyle(),pil=col(wall).clone().multiplyScalar(st===2?0.8:0.95).getStyle();
         if(st!==2)for(let f=2;f*FLOOR<h-6;f++)boxes.push({x0:x0-0.9,x1:x1+0.9,z0:z0-0.9,z1:z1+0.9,y0:f*FLOOR-1.2,y1:f*FLOOR+0.4,c:slab});
         for(const [px,pz] of[[x0,z0],[x1,z0],[x0,z1],[x1,z1]])boxes.push({x0:px-1.4,x1:px+1.4,z0:pz-1.4,z1:pz+1.4,y0:2.5*U+2,y1:h+(st===2?0:ph),c:pil});
+        // balconies with railings and window sunshades (chajja) on the side that faces the street
+        if(st!==2&&g.id<5000){const wk=t=>t===SIDE||t===ROAD||t===DROAD||t===MARKET;let fx=0,fz=0;
+          if(wk(tileAt(g.x0,g.y1+1)))fz=1;else if(wk(tileAt(g.x0,g.y0-1)))fz=-1;else if(wk(tileAt(g.x1+1,g.y0)))fx=1;else if(wk(tileAt(g.x0-1,g.y0)))fx=-1;
+          if(fx||fz){const rl=hash(gid,11,93)<0.5?'#f2f2f2':'#5f6368',sun=col(wall).clone().multiplyScalar(0.78).getStyle();
+            for(let f=1;f*FLOOR<h-8;f++){const y=f*FLOOR;
+              if(fz){const ez=fz>0?z1:z0,cx2=(x0+x1)/2,bw=Math.min(18,(x1-x0)*0.3),d=5*fz,zA=Math.min(ez,ez+d),zB=Math.max(ez,ez+d);
+                boxes.push({x0:cx2-bw,x1:cx2+bw,z0:zA,z1:zB,y0:y,y1:y+1.6,c:slab},{x0:cx2-bw,x1:cx2+bw,z0:fz>0?zB-0.9:zA,z1:fz>0?zB:zA+0.9,y0:y+1.6,y1:y+10,c:rl},
+                  {x0:x0+2,x1:cx2-bw-2,z0:Math.min(ez,ez+3*fz),z1:Math.max(ez,ez+3*fz),y0:y+31,y1:y+32.4,c:sun},{x0:cx2+bw+2,x1:x1-2,z0:Math.min(ez,ez+3*fz),z1:Math.max(ez,ez+3*fz),y0:y+31,y1:y+32.4,c:sun});}
+              else{const ex=fx>0?x1:x0,cz2=(z0+z1)/2,bw=Math.min(18,(z1-z0)*0.3),d=5*fx,xA=Math.min(ex,ex+d),xB=Math.max(ex,ex+d);
+                boxes.push({x0:xA,x1:xB,z0:cz2-bw,z1:cz2+bw,y0:y,y1:y+1.6,c:slab},{x0:fx>0?xB-0.9:xA,x1:fx>0?xB:xA+0.9,z0:cz2-bw,z1:cz2+bw,y0:y+1.6,y1:y+10,c:rl},
+                  {x0:Math.min(ex,ex+3*fx),x1:Math.max(ex,ex+3*fx),z0:z0+2,z1:cz2-bw-2,y0:y+31,y1:y+32.4,c:sun},{x0:Math.min(ex,ex+3*fx),x1:Math.max(ex,ex+3*fx),z0:cz2+bw+2,z1:z1-2,y0:y+31,y1:y+32.4,c:sun});}}}}
         const cx=(x0+x1)/2,cz=(z0+z1)/2,hh=hash(gid,5,92);
         if(st===2){ // office tower: crown band, plant room, antenna
           boxes.push({x0:x0-1.5,x1:x1+1.5,z0:z0-1.5,z1:z1+1.5,y0:h-10,y1:h,c:'#cfd6dc'},{x0:cx-14,x1:cx+14,z0:cz-12,z1:cz+12,y0:h,y1:h+2.6*U,c:'#9aa4ad'},
@@ -231,6 +242,9 @@ function buildCity(scene){
   R3.lamps=[];for(const [i,j] of NODES){const p=nodePos(i,j),hx=crossHalf('h',i,j)+20,hz=crossHalf('v',i,j)+20;
     for(const [ox,oy] of[[-1,-1],[1,1]]){const x=p.x+ox*hx,z=p.y+oy*hz,t=tileAtP(x,z);if(t===ROAD||t===DROAD||t===BRIDGE||t===WATER||t===RAIL||t===BLD)continue;
       R3.lamps.push([x,z,-ox,-oy]);}}
+  // 30% fewer billboards: those corners get a plain street lamp (pole + arm over the road + lamp head) instead
+  R3.bbSpots=R3.lamps.filter(l=>hash(l[0]|0,l[1]|0,333)<0.7);
+  for(const l of R3.lamps){if(R3.bbSpots.includes(l))continue;const [x,z,fx,fz]=l;extra.push(B(3,88,3,x,0,z,'#5d6468'),B(fx?16:2,2,fz?16:2,x+fx*8,86,z+fz*8,'#5d6468'),B(fx?7:4,2.2,fz?7:4,x+fx*15,84.5,z+fz*15,'#fff3c4'));}
   const pm=new THREE.Mesh(boxesGeometry(extra,false),new THREE.MeshLambertMaterial({vertexColors:true}));pm.castShadow=true;pm.receiveShadow=true;scene.add(pm);
   // billboards on the street corners (they also light the corner at night); posters come from ads/ads.json
   buildBillboards(scene);
@@ -472,7 +486,7 @@ function chunkInst(scene,geo,mat,mats,{cast=true,recv=false,colors=null,pad=4*T,
     im.frustumCulled=true;im.castShadow=cast;im.receiveShadow=recv;im.name=name;scene.add(im);out.push(im);}
   return out;}
 function buildBillboards(scene){
-  const geo=billboardGeo(),list=R3.lamps,mats=[];R3.adMats=mats;R3.billboards=[];
+  const geo=billboardGeo(),list=R3.bbSpots||R3.lamps,mats=[];R3.adMats=mats;R3.billboards=[];
   const frames=[],posterMs=[];const M_=new THREE.Matrix4(),R_=new THREE.Matrix4();
   list.forEach(([x,z,fx,fz],k)=>{const a=Math.atan2(fx,fz);M_.makeRotationY(a).setPosition(x,0,z);frames.push(M_.clone());R3.billboards.push({x,z,a});
     if(R3.obst){const b={x0:x-3,y0:z-3,x1:x+3,y1:z+3},key=Math.floor(z/T)*MW+Math.floor(x/T);let l=R3.obst.get(key);if(!l)R3.obst.set(key,l=[]);l.push(b);}}); // you bump into the pole
@@ -590,6 +604,9 @@ R3.init=function(){
   R3.pMax=900;R3.pPos=new Float32Array(R3.pMax*3);R3.pCol=new Float32Array(R3.pMax*3);
   const pgeo=new THREE.BufferGeometry();pgeo.setAttribute('position',new THREE.BufferAttribute(R3.pPos,3));pgeo.setAttribute('color',new THREE.BufferAttribute(R3.pCol,3));
   R3.pGeo=pgeo;const pts=new THREE.Points(pgeo,new THREE.PointsMaterial({size:20,map:glowTexture(),vertexColors:true,transparent:true,opacity:0.75,depthWrite:false}));pts.frustumCulled=false;scene.add(pts);
+  // water droplets (splashes): small bright points that fly up and fall back, separate from smoke
+  R3.dPos=new Float32Array(R3.pMax*3);const dgeo=new THREE.BufferGeometry();dgeo.setAttribute('position',new THREE.BufferAttribute(R3.dPos,3));R3.dGeo=dgeo;
+  const dp=new THREE.Points(dgeo,new THREE.PointsMaterial({size:4.5,map:glowTexture(),color:0xe8f6ff,transparent:true,opacity:0.95,depthWrite:false}));dp.frustumCulled=false;scene.add(dp);
   R3.shells=new THREE.InstancedMesh(new THREE.SphereGeometry(4,6,4),new THREE.MeshBasicMaterial({color:0xffcf40}),60);R3.shells.frustumCulled=false;scene.add(R3.shells);
   // fires (3 flame cones each)
   R3.flameGeo=new THREE.ConeGeometry(14,44,6).translate(0,22,0);
@@ -847,8 +864,10 @@ function updatePeople(){
 function updateEffects(){
   // particles
   const n=Math.min(parts.length,R3.pMax);
-  for(let k=0;k<n;k++){const p=parts[k];const age=p.max-p.life;R3.pPos[k*3]=p.x;R3.pPos[k*3+1]=8+age*0.5;R3.pPos[k*3+2]=p.y;const c=col(p.c);R3.pCol[k*3]=c.r;R3.pCol[k*3+1]=c.g;R3.pCol[k*3+2]=c.b;}
-  R3.pGeo.setDrawRange(0,n);R3.pGeo.attributes.position.needsUpdate=true;R3.pGeo.attributes.color.needsUpdate=true;
+  let m=0,nd=0;for(let k=0;k<n;k++){const p=parts[k];if(p.drop){R3.dPos[nd*3]=p.x;R3.dPos[nd*3+1]=p.z;R3.dPos[nd*3+2]=p.y;nd++;continue;}
+    const age=p.max-p.life;R3.pPos[m*3]=p.x;R3.pPos[m*3+1]=p.z!==undefined?p.z:8+age*0.5;R3.pPos[m*3+2]=p.y;const c=col(p.c);R3.pCol[m*3]=c.r;R3.pCol[m*3+1]=c.g;R3.pCol[m*3+2]=c.b;m++;}
+  R3.dGeo.setDrawRange(0,nd);R3.dGeo.attributes.position.needsUpdate=true;
+  R3.pGeo.setDrawRange(0,m);R3.pGeo.attributes.position.needsUpdate=true;R3.pGeo.attributes.color.needsUpdate=true;
   // shells
   const sn=Math.min(shells.length,60);for(let k=0;k<sn;k++){const s=shells[k];tmpP.set(s.x,s.air?200:14,s.y);tmpS.set(1,1,1);tmpM.compose(tmpP,tmpQ.identity(),tmpS);R3.shells.setMatrixAt(k,tmpM);}
   R3.shells.count=sn;R3.shells.instanceMatrix.needsUpdate=true;
