@@ -610,7 +610,16 @@ function updatePeople2(){
     const W_=R3.garmW||(R3.garmW=Array.from({length:28},(_,k)=>({x:(129+H(k,1,300)*16)*T,y:(33.3+H(k,2,301)*1.4+(k%2)*5.6)*T,a:H(k,3,302)*6.3,
       look:{st:'w',skin:['#8d5a3b','#a8754f','#6f4630'][k%3],top:['#1e88e5','#e91e63','#43a047','#ffb300','#8e24aa','#f4f4f4'][k%6],legs:k%3?'#1c2833':'#5d4037',hair:'#111',scale:0.95+H(k,4,303)*0.1,
         skirt:k%3===0?['#e91e63','#8e24aa','#ff7043'][k%3]:null,skirtH:k%3===0?10:0,drape:k%3===0?'#ad1457':null}})));
-    for(const w of W_){if(i>=N-40)break;if(!shift&&w.x>133*T)continue;drawPerson3(i++,w.x,0,w.y,w.a+Math.sin(frame*0.01+w.x)*0.3,0,w.look,false,false);}}
+    for(const w of W_){if(i>=N-40)break;if(!shift&&w.x>133*T)continue;drawPerson3(i++,w.x,0,w.y,w.a+Math.sin(frame*0.01+w.x)*0.3,0,w.look,false,false);}
+    // workers walking through the yard all day (lanes between the sewing halls, the west strip and the gate path); far more at shift change
+    const day=hr>6.5&&hr<21.5,walkN=shift?56:day?34:8;
+    const LN=[[129.6,33.9,144.3,33.9],[129.6,40.6,144.3,40.6],[128.6,28.6,128.6,45.2],[142.5,28.6,142.5,34.2],[129.6,45.5,144.4,45.5],[129.6,34.6,144.3,34.6],[138.3,39.6,144.3,39.6]]; // yard lanes, clear of the parked staff buses (y 39.8) and vans (y 44.5)
+    const WW=R3.garmWalk||(R3.garmWalk=Array.from({length:56},(_,k)=>{const l=LN[k%LN.length];return{l,ph:H(k,5,304)*4000,sp:0.55+H(k,6,305)*0.45,off:(H(k,7,306)-0.5)*14,
+      look:{st:'w',skin:['#8d5a3b','#a8754f','#6f4630'][k%3],top:['#e91e63','#1e88e5','#ffb300','#43a047','#8e24aa','#00897b','#f4f4f4'][k%7],legs:k%4?'#1c2833':'#5d4037',hair:'#111',scale:0.93+H(k,8,307)*0.1,
+        skirt:k%2===0?['#e91e63','#8e24aa','#ff7043','#26a69a'][k%4]:null,skirtH:k%2===0?10:0,drape:k%2===0?['#ad1457','#6a1b9a','#d84315','#00796b'][k%4]:null}};}));
+    for(let k=0;k<walkN&&k<WW.length;k++){if(i>=N-40)break;const w=WW[k],[x0,y0,x1,y1]=w.l,L=Math.hypot(x1-x0,y1-y0)*T,s=(w.ph+frame*w.sp)%(2*L),back=s>L,u=(back?2*L-s:s)/L;
+      const dx=(x1-x0)*T,dy=(y1-y0)*T,nx=-dy/L,ny=dx/L,x=x0*T+dx*u+nx*w.off,y=y0*T+dy*u+ny*w.off,a=Math.atan2(back?-dy:dy,back?-dx:dx);
+      drawPerson3(i++,x,0,y,a,Math.sin((w.ph+frame*w.sp)*0.16)*0.7,w.look,false,false);}}
   // vendors at stalls
   for(const v of R3.vendors||[]){if(i>=N-1)break;if(Math.abs(v.x-me.x)>1000||Math.abs(v.y-me.y)>1000)continue;drawPerson3(i++,v.x,2.2,v.y,v.a,0,personLook(v),false,v.sit);}
   // riders on bikes and rickshaws: real people sitting on the seat (they lean and bump with the vehicle)

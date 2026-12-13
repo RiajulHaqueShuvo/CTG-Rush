@@ -236,11 +236,11 @@ const vY=(v,px,py)=>v.fly?flyH(px,py):deckY(px,py);
 function flyAI(v){return !v.lane&&v.fi===FLY.col&&v.ti===FLY.col&&Math.min(v.fj,v.tj)>=FLY.j0&&Math.max(v.fj,v.tj)<=FLY.j1;}
 // player car: get on at a ramp foot, get off when back at ground level; the deck has railings
 function updateFlyCar(v){if(v.type==='boat'||v.alt>0){v.fly=false;return false;}
-  if(!v.fly){if(onFlyLane(v.x,v.y)&&flyH(v.x,v.y)<5&&(v.y<FLY.z0+T||v.y>FLY.z1-T))v.fly=true;}
+  if(!v.fly){if(v===player.car&&onFlyLane(v.x,v.y)&&flyH(v.x,v.y)<5&&(v.y<FLY.z0+T||v.y>FLY.z1-T))v.fly=true;} // only you drive up; police / fire trucks / ambulances steer by ground crossings, so they stay below (the ramp is a wall for them)
   else if(flyH(v.x,v.y)<3&&!onFlyLane(v.x,v.y))v.fly=false;
   if(!v.fly){ // the low part of a ramp is a solid embankment for cars on the ground
     const h=flyH(FLY.x,v.y),r=v.h/2+2;if(h>4&&h<52&&Math.abs(v.x-FLY.x)<FLY.hw+r){const s=v.x<FLY.x?-1:1,nx=FLY.x+s*(FLY.hw+r);const imp=Math.abs(v.speed*Math.cos(v.a));
-      v.x=nx;if(imp>2.5){damage(v,imp*2);v.speed*=-0.3;if(v===player.car){shake=8;thud();}}else v.speed*=0.95;return true;}
+      v.x=nx;v.wallT=frame;if(imp>2.5){damage(v,imp*2);v.speed*=-0.3;if(v===player.car){shake=8;thud();}}else v.speed*=0.95;return true;}
     return false;}
   if(flyH(v.x,v.y)>3){const sd=v.x<FLY.x?-1:1,d=Math.abs(v.x-FLY.x),hi=FLY.hw+2-v.h/2-1,lo=4.5+v.h/2+1; // railing outside, median barrier (and metro pillars) inside
     if(d>hi||d<lo){v.x=FLY.x+sd*clamp(d,lo,hi);const imp=Math.abs(v.speed*Math.sin(v.a));if(imp>2){damage(v,imp*1.5);if(v===player.car){shake=6;thud();}}v.speed*=0.9;}return true;}
@@ -2116,7 +2116,7 @@ function updateFireTruck(v){
   if(v.ai==='fire'){if(!v.fire||v.fire.out){v.ai='return';v.field=null;}else tgt={x:v.fire.cx,y:v.fire.cy};}
   if(v.ai==='return'){tgt=v.home;if(dist(v,tgt)<60){v.ai='parked';v.speed=0;v.x=v.home.x;v.y=v.home.y;v.a=v.home.a;return;}}
   const d=dist(v,tgt);
-  if(v.ai==='fire'&&d<170){ // arrived: stop, face the fire and spray
+  if(v.ai==='fire'&&(d<170||(d<330&&frame-(v.wallT||-99)<30))){ // close enough (or pinned against the flyover ramp next to it) // arrived: stop, face the fire and spray
     v.speed*=0.85;v.a+=clamp(wrapA(Math.atan2(tgt.y-v.y,tgt.x-v.x)-v.a),-0.03,0.03);
     if(Math.abs(v.speed)<1)sprayWater(v,0.3,false);return;}
   if(!v.field||frame%40===0)v.field=fieldFrom(tgt);
@@ -2285,7 +2285,7 @@ function updateTraffic(v){
   v.speed+=clamp((blocked?0:v.cruise*trafficFactor(v))-v.speed,-0.35,0.06);
   if(sigTogo!==null)v.speed=Math.min(v.speed,Math.max(0,sigTogo*0.045));
   if(v.speed>0.05){if(wouldHit(v,tg)){v.speed=0;v.hold=(v.hold||0)+1;}else v.hold=0;}
-  if(v.hold>240&&v.hold%60===0&&!v.turn&&!v.fly&&v.blocker&&v.blocker.ai!=='traffic'){const ol=v.lane;v.lane=ol?0:1;const t2=trafficTarget(v);if(wouldHit(v,t2))v.lane=ol;else v.hold=0;} // a parked car / the player blocks the lane: go round it in the other lane
+  if(v.hold>240&&v.hold%60===0&&!v.turn&&!v.fly&&v.blocker&&v.blocker.ai!=='traffic'){const ol=v.lane,wf=flyAI(v);v.lane=ol?0:1;const t2=trafficTarget(v);if(flyAI(v)!==wf||wouldHit(v,t2))v.lane=ol;else v.hold=0;} // a parked car / the player blocks the lane: go round it in the other lane
   if((v.block>900||v.hold>900)&&dist(v,player)>700){v.gone=true;return;} // hopelessly stuck far away: removed, a new car spawns elsewhere
   if(v.turn){v.turn.s+=v.speed/v.turn.len;
     if(v.turn.s>=1){const T_=v.turn;v.fi=v.ti;v.fj=v.tj;v.ti=T_.n[0];v.tj=T_.n[1];v.t=T_.d+(T_.s-1)*T_.len;v.turn=null;}}
@@ -3369,14 +3369,15 @@ function drawHUD(){
     if(v.type==='heli')vl+=v.alt>0?'  ·  ALT '+Math.round(v.alt*400)+' m':'  ·  hold Space to lift off';
     if(v.type==='tank')vl+='  ·  Q = fire'+(v.cd>0?' (reloading)':'');
     if(v.type==='firetruck')vl+='  ·  Q = spray water';}
-  const pw=Math.max(250,ctx.measureText(vl).width+24);
+  {const av=VW-bx-10,w0=ctx.measureText(vl).width+24;if(w0>av)ctx.font='bold '+Math.max(9,Math.floor(14*av/w0))+'px Segoe UI, sans-serif';} // narrow phone: smaller letters so the line stays in its box
+  const pw=Math.min(Math.max(250,ctx.measureText(vl).width+24),Math.max(250,VW-bx));
   ctx.fillStyle='rgba(0,0,0,.6)';rr(bx-8,by-34,pw,62,8);ctx.fill();
   ctx.fillStyle='#fff';ctx.fillText(vl,bx,by-14);
   ctx.fillStyle='#333';ctx.fillRect(bx,by,230,10);ctx.fillStyle=hp>50?'#4dff88':hp>25?'#ffd23f':'#ff4d4d';ctx.fillRect(bx,by,230*clamp(hp/100,0,1),10);
   ctx.fillStyle='#bbb';ctx.font='11px Segoe UI, sans-serif';ctx.fillText(player.car?'Vehicle health':'Health',bx,by+24);
   if(!player.car&&!player.train&&(player.stam??100)<100){ctx.fillStyle='#333';ctx.fillRect(bx+120,by+16,110,5);ctx.fillStyle=player.tired?'#ff7043':'#ffd54f';ctx.fillRect(bx+120,by+16,110*player.stam/100,5);ctx.fillStyle='#bbb';ctx.fillText('Run',bx+92,by+24);}
   // mission panel (pushed below the money on narrow screens)
-  const MY=VW<760?96:0;
+  const MY=VW<760?Math.max(96,miniW()*0.8+88):0; // narrow screens: below the minimap, place name and clock
   ctx.textAlign='center';
   if(vmission)drawVMissionPanel(MY);
   else if(mission){
@@ -3394,7 +3395,14 @@ function drawHUD(){
   if(muted){ctx.textAlign='right';ctx.font='16px Segoe UI, sans-serif';ctx.fillText('🔇',VW-20,124);}
   // toasts
   const smallScr=VH<520;ctx.font=(smallScr?'bold 13px':'bold 17px')+' Segoe UI, Nirmala UI, sans-serif';
-  msgs.forEach((m,k)=>{if(smallScr&&k>=2)return;const y=(smallScr?VH*0.24:VH*0.30)+k*(smallScr?26:34);const a=Math.min(1,m.t/30);ctx.globalAlpha=a;const tw=ctx.measureText(m.text).width+28;ctx.fillStyle='rgba(0,0,0,.72)';rr(VW/2-tw/2,y-22,tw,30,8);ctx.fill();ctx.fillStyle=m.col;ctx.fillText(m.text,VW/2,y-1);ctx.globalAlpha=1;});
+  let ty0=Math.max(smallScr?VH*0.24:VH*0.30,MY?MY+(vmission||mission?100:72):0);{const lc=miniW()+30;for(const m of msgs)if(ctx.measureText(m.text).width/2+14>VW/2-lc){ty0=Math.max(ty0,miniW()*0.8+106);break;}} // a wide toast would cover the place name / clock under the minimap: go below them
+  {const fs=smallScr?13:17,F=n=>'bold '+n+'px Segoe UI, Nirmala UI, sans-serif',maxW=VW-(touchUI&&VW<760?120:48),cx=touchUI&&VW<760?(VW-60)/2+6:VW/2;let y=ty0;ctx.textAlign='center';
+   msgs.forEach((m,k)=>{if(smallScr&&k>=2)return;ctx.font=F(fs);let lines=[m.text];
+    if(ctx.measureText(m.text).width>maxW){const w=m.text.split(' ');let best=null;for(let c=1;c<w.length;c++){const a=w.slice(0,c).join(' '),b=w.slice(c).join(' '),mw=Math.max(ctx.measureText(a).width,ctx.measureText(b).width);if(!best||mw<best[0])best=[mw,a,b];}if(best)lines=[best[1],best[2]];} // too wide: break into two lines
+    const lw=Math.max(...lines.map(l=>ctx.measureText(l).width)),f2=lw>maxW?Math.max(9,Math.floor(fs*maxW/lw)):fs;ctx.font=F(f2); // still too wide: smaller letters
+    const tw=Math.max(...lines.map(l=>ctx.measureText(l).width))+28,lh=f2+8,bh=lines.length*lh+(smallScr?4:8);
+    ctx.globalAlpha=Math.min(1,m.t/30);ctx.fillStyle='rgba(0,0,0,.72)';rr(cx-tw/2,y-22,tw,bh,8);ctx.fill();ctx.fillStyle=m.col;lines.forEach((l,q)=>ctx.fillText(l,cx,y-1-(fs-f2)/2+q*lh));ctx.globalAlpha=1;y+=bh+4;});
+   ctx.font=F(fs);}
   // edge arrow
   const tp=targetPoint();
   if(tp&&!use3D){const z=cam.z;const sx=(tp.x-cam.x)*z+VW/2,sy=(tp.y-cam.y)*z+VH/2;const m=50;
