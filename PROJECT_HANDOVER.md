@@ -372,3 +372,4 @@ perf timings are noisy; run each 2 times and compare with the pushed version on 
   - AI cars no longer drive into each other: `wouldHit(v,tg)` checks the space just ahead with the car's real shape, and the car waits if another vehicle is there. When two AI cars see each other, the older one (`uid`) goes first. The old 'blocked 200 frames, then drive through' fallback can no longer pass through a car.
   - A car blocked by a parked car or the player switches to the other lane after 4 s. A car stuck for 15 s far from the player (`hold`/`block` > 900) is removed (`v.gone`), and a new one spawns.
   - `overlap.mjs`: AI-AI overlaps went from 187 to 5 (none deep); `traffic2` avgSpeed 1.69 (lower max), longOverlap 55 → 3; update cost about +1 ms.
+- 2026-12-12 (6th): gameplay reel `CTG-Rush-Gameplay-Reel.mp4` (55 s, 9:16, with the HUD, 16 shots incl. rickshaw, speedboat, plane take-off, tank, fire truck); tools in `tools/reel` (director3).
