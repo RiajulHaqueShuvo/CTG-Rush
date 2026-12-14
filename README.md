@@ -12,6 +12,8 @@ The site's front page (https://riajulhaqueshuvo.github.io/CTG-Rush/) is the **ga
 
 Or open `ctg-rush/index.html` in Chrome (double-click it).
 
+**Also on the hub: CNG Run** (`cng-run/`) — a small lane-driving game: drive a CNG on 4- and 6-lane Chattogram roads, bargain fares or use the meter, carry odd passengers, drink tea to stay awake, stop at police checkposts and build a CNG fleet. Play: https://riajulhaqueshuvo.github.io/CTG-Rush/cng-run/
+
 On phones and tablets an on-screen joystick and buttons appear automatically. The yellow ✦ button changes to whatever you can do right now (talk, buy, race, fish…). Small buttons on the side: ⏸ pause, ⛶ full screen, 🎥 camera, 3D switch. Pinch with two fingers to zoom. The game pauses by itself when you leave the tab or lock the phone.
 
 | Key | Action |

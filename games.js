@@ -16,6 +16,17 @@ window.GAMES = [
     status: 'live',
   },
   {
+    id: 'cng-run',
+    title: 'CNG Run',
+    bn: 'সিএনজি রান',
+    desc: 'Drive a CNG on Chattogram\'s 4- and 6-lane roads. Bargain fares, carry odd passengers, drink tea, pass police checkposts and build your own CNG fleet.',
+    path: 'cng-run/',
+    img: 'cng-run/og.jpg',
+    emoji: '🛺',
+    tags: ['3D', 'Driving', 'Business'],
+    status: 'new',
+  },
+  {
     id: 'next-game',
     title: 'Next game',
     bn: 'নতুন গেম আসছে',

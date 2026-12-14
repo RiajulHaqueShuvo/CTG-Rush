@@ -59,6 +59,8 @@ Since 2026-12-14 the repo is a **game hub**. The root `index.html` is the hub pa
 | `/index.html` | n/a | The hub page: one card per game, built from `/games.js` |
 | `/games.js` | n/a | The game list: id, title, Bangla title, text, folder, picture, tags, status (`live` / `new` / `soon`) |
 | `/tools/tests/` | n/a | Test scripts (see section 9). They open `http://127.0.0.1:8765/ctg-rush/index.html`; start the server in the repo root. |
+| `/cng-run/index.html` | 560 | **CNG Run**, the second game (see section 13). All code is in this one file. |
+| `/cng-run/lib/three.min.js`, `/cng-run/og.jpg` | n/a | Its own copy of three.js r149 and its share picture (1200x630) |
 | `README.md` | n/a | Player-facing readme with controls and features |
 | `PROJECT_HANDOVER.md` | n/a | This file |
 
@@ -354,6 +356,74 @@ perf timings are noisy; run each 2 times and compare with the pushed version on 
   - a garments shift-change rush on nearby roads
   - Patenga beach promenade
 
+## 13. CNG Run (`cng-run/`, added 2026-12-14)
+
+A small, original lane-driving game. You drive a CNG auto-rickshaw on an endless Chattogram road and earn money day by day. All code is in `cng-run/index.html`: one inline script (globals, `'use strict'`) after a home-check script.
+
+**Road**
+- 1 unit = 1 metre. The road runs along -z; `s` = distance (z = -s).
+- We drive on the left: our side is x < 0, the median is at x = 0 and oncoming traffic is at x > 0.
+- `SECS` is a list of road sections, each 380–800 m long with 4 or 6 lanes per side and a name (`ROADS4`/`ROADS6`).
+- Lanes change over a 60 m taper (`TAP`). `lanesAt(s)` and `lanesAhead(s,look)` give the lane count. Lane m=0 is next to the median and m=n-1 is the kerb lane, where passengers wait.
+- The world is built in 24 m chunks (`CL`) from about 60 m behind to 330 m ahead.
+
+**Draw calls**
+- `mergeGroup(root)` joins every mesh of a chunk or vehicle into one mesh per material.
+- `sharedMat` turns plain Lambert colours into one vertex-colour material. All shop signs share one atlas (`SIGN_ATLAS`, `signGeo`).
+- The result is about 40–60 draw calls, down from about 980.
+- Always call `mergeGroup` on new static groups and `disposeGroup` when removing them.
+
+**Traffic** (`traffic[]`)
+- Types: car, bus, truck, rickshaw, bike and CNG (`VT`). Each vehicle keeps a gap, overtakes slow leaders and merges when its lane ends.
+- Soft vehicles (rickshaw, bike, CNG) may move aside when you press H, with a chance set by the horn upgrade.
+- Oncoming traffic (`oncoming[]`) is decoration only.
+
+**Features**
+- Each chunk can have at most one of these, never on a taper:
+  - 🟩 passenger stop (`stop`)
+  - ☕ tea stall (`tea`)
+  - 🚓 police checkpost (`police`, every 70 chunks)
+- To use one, stop in the kerb lane within 8 m: under 2.6 m/s, or 1.6 m/s for police.
+- Driving past a checkpost without stopping costs a ৳300 fine. A warning toast shows 140 m before it, and another when your lane is ending.
+
+**Passengers** (`makePassenger`)
+- About 22% of passengers are odd ones (`ODD`): borjatri (hurry plus tip), YouTuber (close calls pay ৳15 extra; 3 or more = viral ৳100), foreign tourist (2–3x fare, no tip after a crash), exam student, and a man with a goat.
+- The fare offer is about 80–98% of the meter fare. `meterFare` = 60 + 45 per km, in steps of ৳5.
+- Bargain options (`openOffer`): accept, ask +25%, ask +60%, meter (+12% honest bonus and +1 star), or refuse. If you ask above their hidden `max`, they make a counter-offer; ask far above it and they leave.
+- At drop-off: −10% per crash (up to −50%), −25% for a missed stop, −20% if a hurrying passenger is late. Stars feed the rating; a higher rating brings more odd passengers.
+
+**Driver and CNG**
+- Energy drops while driving (slower with the seat upgrade). Under 25% the screen darkens and the CNG wanders. Tea costs ৳15 (+45 energy) or ৳30 (+80 energy).
+- Health (`hp`) drops on crashes and kerb scrapes. At 0 the day ends with a ৳200 tow.
+- Close call: passing a bus or truck at over 9 m/s with under 0.75 m side gap gives ৳10 and 0.75 s of slow motion.
+
+**Days and saving**
+- A day lasts 240 s of game time (08:00–20:00). It ends when the time is up and you have no passenger.
+- `endDay` adds fleet income (৳250–400 per owned CNG) and shows a summary. `openGarage` offers:
+  - repair: ৳3 per missing hp
+  - licence: ৳250 for +5 days
+  - fitness/tax token: ৳200 for +4 days
+  - upgrades (`UP`): engine, brakes, seat, horn
+  - paint: ৳150
+  - buy a CNG and hire a driver: ৳3500 + ৳2000 for each CNG you already own
+- Expired papers are fined ৳250 each at a checkpost.
+- The save is in `localStorage['cngrun.v1']` (`NEW_SAVE`).
+
+**Protection**
+- Same as CTG Rush: `HOME_OK`/`showNotHome` (home URL `/CTG-Rush/cng-run/`).
+- Hidden check inside `frame()`: the host is built from char codes, and on a foreign host the game stops after 1800 frames.
+
+**Testing**
+- In the browser console, a fast auto-driver simulation (the `sim` function used on 2026-12-14) can run several game days in a few seconds. It calls `updatePlayer`, `updateTraffic`, `collisions`, `closeCalls`, `manageChunks`, `warnings` and `features` with dt = 1/60, and clicks the first button of each dialog.
+- Results: 8 game days, no errors, nothing stuck, 13 trips, 6 checkposts, 5 tea stops.
+
+**Ideas not built yet** (from the owner's list)
+- zone permits / syndicate stand queue
+- in-game radio
+- off-road shortcuts and bamboo bridges
+- Eid / Pohela Boishakh / rain events
+- a real map of where you are
+
 ## 12. Change log (add a line for every change)
 
 - 2026-12-12: Map grew from 120 to 160 tiles wide.
@@ -429,3 +499,4 @@ perf timings are noisy; run each 2 times and compare with the pushed version on 
   - Tested: copy on 127.0.0.2 → blocked by lock 1; with lock 1 removed by hand → lock 2 stopped it after 1800 frames; 127.0.0.1 → plays normally; errload clean.
   - Minify was NOT done (owner chose to wait). It needs terser in GitHub Actions and Pages source set to "GitHub Actions". It only helps much once the repo is private.
   - To add a new official address (own domain, Cloudflare Pages…), update BOTH `HOME_HOST` in `ctg-rush/index.html` and the char codes in `render3d.js`.
+- 2026-12-14 (6th): **new game CNG Run** in `cng-run/` (see section 13) and a hub card in `games.js` (status `new`). The game covers six of the owner's ten ideas: bargaining and meter, odd passengers, police checkpost and papers, garage and fleet, tea and energy, and slow-motion close calls. Roads have 4 or 6 lanes a side. README has a short CNG Run line.
