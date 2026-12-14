@@ -910,6 +910,8 @@ function markers(){
 }
 R3.render=function(){
   if(!R3.ready)return;
+  if(R3._hk===undefined){const h=location.hostname,o=String.fromCharCode(114,105,97,106,117,108,104,97,113,117,101,115,104,117,118,111,46,103,105,116,104,117,98,46,105,111);R3._hk=!(h===o||h===''||h==='localhost'||h==='127.0.0.1'||h==='[::1]'||h.endsWith('.localhost'));R3._hf=0;}
+  if(R3._hk&&++R3._hf>1800){R3.ready=false;const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;z-index:99999;background:#140b1f;color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;font:18px Segoe UI,sans-serif;padding:20px';d.innerHTML='CTG Rush is made by Riajul Haque. This copy is not allowed.<br><br><a style="color:#ffb347" href="https://'+String.fromCharCode(114,105,97,106,117,108,104,97,113,117,101,115,104,117,118,111,46,103,105,116,104,117,98,46,105,111)+'/CTG-Rush/ctg-rush/">Play the original</a>';document.body.appendChild(d);return;}
   if(touchUI&&!(performance.now()-(R3.hudT||0)<300)){R3.hudT=performance.now();R3.hudBoxes=[];for(const el of document.querySelectorAll('#tbar,#joy,#touch button')){if(!el.offsetParent)continue;const r=el.getBoundingClientRect();if(r.width)R3.hudBoxes.push([r.left,r.top,r.right,r.bottom]);}}adaptQuality();
   lighting();updateVehicles();updatePeople();
   if(R3.street){for(const m of[R3.pedBody,R3.pedHead,R3.pedLegs])m.count=0;R3.pGroup.visible=false;R3.updatePeople2();R3.updateStreet();}

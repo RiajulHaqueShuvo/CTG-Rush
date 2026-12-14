@@ -51,4 +51,10 @@ On phones and tablets an on-screen joystick and buttons appear automatically. Th
 - **Progress:** autosave, ranks from Rickshaw Puller to Legend of Chattogram (fighter jets unlock at Bus Captain), 3 daily challenges every game day, and 50 hidden shutki packets — find them all for the Golden CNG.
 - **"Chittagong: City of Grandeur" map:** printed paper-map style with icons, road badges, compass, waypoints and STATS / CHALLENGES tabs.
 
-Made with plain HTML5 Canvas and JavaScript — a single file, no libraries, all sounds made in code.
+Made with HTML5 and JavaScript, using three.js for the 3D. All sounds are made in code.
+
+## Author and license
+
+**Made by Riajul Haque.** © 2026 Riajul Haque. All rights reserved.
+
+You can play the games for free at https://riajulhaqueshuvo.github.io/CTG-Rush/ and read this code to learn from it. You may **not** copy, re-host, mirror, publish, sell or re-brand the games or any part of them without written permission. See [LICENSE](LICENSE).

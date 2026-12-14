@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>CTG Rush — Chattogram open-world driving game</title>
+<meta name="author" content="Riajul Haque">
+<meta name="copyright" content="© 2026 Riajul Haque. All rights reserved.">
 <meta name="description" content="Drive CNGs, rickshaws, buses, boats and helicopters through a 3D Chattogram. Take jobs, earn taka, escape the police. Free in your browser, on computer and phone.">
 <meta name="theme-color" content="#140c22">
 <meta property="og:type" content="website">
@@ -39,6 +41,10 @@
   .keys{margin-top:30px;display:grid;grid-template-columns:auto auto;gap:6px 18px;text-align:left;font-size:15px;color:#ddd}
   .keys b{display:inline-block;min-width:26px;padding:2px 8px;margin-right:4px;border-radius:6px;background:#2b2140;border:1px solid #4a3a6a;color:#ffe066;text-align:center}
   .note{margin-top:26px;font-size:13px;color:#8d80a8}
+  .credit{margin-top:16px;font-size:13px;color:#c9b8e8;letter-spacing:.3px}.credit b{color:#ffe066}
+  #notHome{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;
+    background:#140b1f;color:#f3ecff;font:16px Segoe UI,sans-serif}#notHome h2{margin:0;color:#ffb347;font-size:26px}
+  #notHome a{font-weight:800;font-size:18px;padding:12px 30px;border-radius:30px;color:#1a0d24;text-decoration:none;background:linear-gradient(180deg,#ffe066,#ff8c32)}
   #gear{position:fixed;right:14px;bottom:34px;z-index:4;width:38px;height:38px;border-radius:50%;border:1px solid rgba(255,255,255,.4);background:rgba(20,20,30,.6);color:#fff;font-size:20px;cursor:pointer;padding:0}
   body.touch #gear{display:none}
   #settings{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;background:rgba(8,6,16,.6)}
@@ -77,6 +83,7 @@
     🧊 Now in 3D! L = switch to classic 2D · V = camera · mouse wheel = zoom<br>
     Ride CNGs, motorbikes, rickshaws · 🚤 speedboats on the river · ✈ plane at the Airport · 🚉 train through the city<br>
     🪖 Army Base: tanks, 🚁 helicopter, 🛩️ fighter jets (Q = fire) · 🚒 Fire Service: put out 🔥 fires with Q (press M for the map)</div>
+  <div class="credit">Made by <b>Riajul Haque</b> · © 2026 All rights reserved</div>
 </div>
 <button id="gear" title="Settings (O)">⚙</button>
 <div id="settings"><div class="sbox">
@@ -130,6 +137,18 @@
 </style>
 <script src="lib/three.min.js"></script>
 <script src="render3d.js"></script><script src="street3d.js"></script>
+<script>
+// ---- home check: CTG Rush is made by Riajul Haque and may only run at its official address (or on the owner's own computer) ----
+const HOME_HOST=atob('cmlhanVsaGFxdWVzaHV2by5naXRodWIuaW8='),HOME_URL='https://'+HOME_HOST+'/CTG-Rush/ctg-rush/';
+const HOME_OK=(()=>{const h=location.hostname;let ok=h===HOME_HOST||h==='localhost'||h==='127.0.0.1'||h==='[::1]'||h===''||h.endsWith('.localhost');
+  if(window.top!==window.self){try{if(window.top.location.hostname!==h)ok=false;}catch(e){ok=false;}} // shown inside another site's frame
+  return ok;})();
+function showNotHome(){if(document.getElementById('notHome'))return;const d=document.createElement('div');d.id='notHome';
+  d.innerHTML='<h2>⚠ This is a copied version of CTG Rush</h2><div>CTG Rush is made by <b>Riajul Haque</b>. Copying or re-hosting it is not allowed.<br>Please play the original, free, at its official page:</div><a href="'+HOME_URL+'" target="_top" rel="noopener">▶ Play the original</a><div style="color:#8d80a8;font-size:13px">© 2026 Riajul Haque · All rights reserved</div>';
+  document.body.appendChild(d);}
+if(!HOME_OK)document.addEventListener('DOMContentLoaded',showNotHome);
+console.log('%cCTG Rush — made by Riajul Haque. © 2026 All rights reserved. Official: '+HOME_URL,'color:#ff8c32;font-weight:bold');
+</script>
 <script>
 'use strict';
 // ================= Setup =================
@@ -3328,6 +3347,8 @@ function drawMapTitle(x,y,align,size){
     ctx.lineWidth=size/5;ctx.strokeStyle='rgba(20,13,5,.95)';ctx.strokeText(txt,x,y+dy);
     ctx.fillStyle='#efe3c4';ctx.fillText(txt,x,y+dy);
     ctx.globalAlpha=.25;ctx.fillStyle='#7a6a48';ctx.fillText(txt,x+1,y+dy+2);ctx.globalAlpha=1;}
+  ctx.font=`bold ${Math.max(10,Math.round(size*0.32))}px Segoe UI, sans-serif`;ctx.lineWidth=3;ctx.strokeStyle='rgba(20,13,5,.9)';
+  ctx.strokeText('Made by Riajul Haque',x,y+size*1.75);ctx.fillStyle='#ffe066';ctx.fillText('Made by Riajul Haque',x,y+size*1.75);
   ctx.restore();
 }
 // ---- the big map screen: top bar with place + clock + tabs, then MAP / STATS / CONTROLS ----
@@ -3598,7 +3619,7 @@ function initWorld(){
   cam.x=player.x;cam.y=player.y;cam.z=1;
 }
 initWorld();
-{const pb=document.getElementById('play');pb.disabled=false;pb.textContent='PLAY';document.getElementById('loadbar').style.display='none';}
+{const pb=document.getElementById('play');if(!HOME_OK){showNotHome();pb.textContent='COPY — NOT ALLOWED';}else{pb.disabled=false;pb.textContent='PLAY';}document.getElementById('loadbar').style.display='none';}
 // leaving the tab (or locking the phone) pauses the game so nothing happens while you are away
 // tab in the background (or window minimised): the game pauses AND every sound stops at once (the frame loop no longer runs,
 // so the engine/rain/crowd loops would otherwise keep playing). Sound comes back when you return; the game stays paused until you unpause.

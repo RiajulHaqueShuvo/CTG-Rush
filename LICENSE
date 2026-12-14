@@ -1,0 +1,34 @@
+Copyright (c) 2026 Riajul Haque. All rights reserved.
+
+This repository contains the games published at
+https://riajulhaqueshuvo.github.io/CTG-Rush/ (including "CTG Rush"),
+and the hub page that lists them. All code, art, text, maps, designs and
+other files in it are the property of Riajul Haque, except for the
+third-party parts listed at the end of this file.
+
+You MAY:
+  - play the games for free at the official address above;
+  - read the code on GitHub to learn from it;
+  - share links to the official address.
+
+You may NOT, without written permission from Riajul Haque:
+  - copy, download and re-upload, host or mirror the games or any part of
+    them on another website, app store, game portal or server;
+  - publish, sell, rent or give away the games or any part of them,
+    changed or unchanged, under your own name or anyone else's;
+  - remove or change the author name, copyright notices or the
+    "Made by Riajul Haque" credit;
+  - use the code, maps, designs or art to make another game or product.
+
+Forking on GitHub is allowed only as far as GitHub's Terms of Service
+require for public repositories. It does not give any of the rights listed
+above.
+
+For permission, contact Riajul Haque through GitHub:
+https://github.com/RiajulHaqueShuvo
+
+Third-party parts keep their own licenses:
+  - three.js (ctg-rush/lib/three.min.js), MIT License,
+    Copyright (c) 2010-2023 three.js authors.
+  - Textures in ctg-rush/tex/ from Poly Haven, CC0 (public domain).
+    See ctg-rush/tex/CREDITS.txt.
