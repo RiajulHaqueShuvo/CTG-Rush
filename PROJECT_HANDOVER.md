@@ -71,8 +71,8 @@ Last updated: 2026-12-12
 - Game x maps to 3D X, game y maps to 3D Z, and height is 3D Y.
 
 ### Map size
-- `MW=240` tiles wide by `MH=72` tall. It was 120, then 160, then 240 (all on 2026-12-12).
-- Arrays `map`, `part` (building id) and `colr` (colour index) are `Uint8/Int` arrays of size MW*MH. Read tiles with `tileAt(x,y)` and `tileAtP(px,py)`.
+- `MW=240` by `MH=240` tiles (square since 2026-12-13; before that 240×72).
+- Arrays `map` and `colr` are `Uint8Array`, `part` (building id) is a `Uint32Array`, all of size MW*MH. Read tiles with `tileAt(x,y)` and `tileAtP(px,py)`.
 
 ### Tile types
 | Value | Tile |
@@ -105,9 +105,11 @@ Last updated: 2026-12-12
 
 ### Geography
 - `LAND` is the coastline polygon, which is spline-smoothed (`LAND_S`).
-- `RIVER` and `RIVER_E` are the Karnaphuli main channel and its eastern branch round Sitakunda Park. Their widths:
-  - `riverHalf(y)` = 5.2 to 5.7 tiles (a river about 35 to 39 m wide).
-  - `RIVER_EH` = 3.6.
+- Since 2026-12-14 the map follows real Chattogram geography (the owner sent a concept map; only its geography is used, never its name, logo or art):
+  - The **Bay of Bengal** is on the west (coast x≈30 in the north, x≈61 at Patenga) and along the very south edge.
+  - The **Karnaphuli** (`RIVER`, one channel) comes in from the east edge at y≈58 (Kalurghat side), runs south past the city at x≈158–170 (y 85–138), bends west at Sadarghat (y 146–168), then runs south past the port at x≈116 to the sea at y≈235. Its x is a function of y (`riverX(y)`), so `eastBank(x,y)` = "across the river" (Karnaphuli East: Boalkhali, Patiya, Anwara).
+  - `riverHalf(y)` = 5.2 tiles, widening to 6.0 at the bend. `RIVER_E` (old branch), `peninsula()` and the Sangu are gone (kept as dummies where code still calls them).
+  - North of y≈58 there is no river: the city, the hills, the army base, the garments zone, Hathazari and the university are one land mass.
 
 ### Block types (`blockType(bx,by)`)
 | Type | What it is |
@@ -123,8 +125,9 @@ Last updated: 2026-12-12
 | `colony` | Packed 1-2 storey houses with a 2-lane inner street and a side galli (both banks) |
 | `pukur` | Houses round a pond (east bank) |
 
-- East bank (bx ≥ 11): `denseType()` picks bostee 55%, colony 40%, pukur 5%; 10% village near the south coast; hill only at bx 11-12 on row 0.
-- West bank: 70% of plain blocks are colony.
+- Across the river (`eastBank`): hills east of x 205 (y<160), villages/ponds/woods south of y 195 (Anwara), otherwise `denseType()` (bostee 55%, colony 40%, pukur 5%) with 15% village.
+- City side: Sitakunda hills (x<78, y<52), Foy's Lake / Tiger Pass / CRB hills (blocks bx 6–9, by 5–8), Patenga villages (y>176, x<100), Hathazari paras (y<58, x>140); everything else 70% colony, 30% bld, 5% park.
+- Named blocks (`BLOCK_TYPES`): stadium 12,8 · lake 13,8 · CMCH 14,8 · park 15,8 · Circuit House 13,10 · park 14,10 · Agrabad towers 13,11 · Kotwali 14,11 · fire service 13,12 · New Market 14,12 · Chawkbazar market 10,10 · port 9,14–9,20 + 10,14 + 11,14 · Foy's Lake 6,6 and 7,6 · mazar 8,3 · university 17,1 · Patiya Bazar 19,12 · Anwara Bazar 14,19.
 - Dense blocks keep open footpath corners at junctions so turning buses do not scrape houses.
 - Dense homes: `part=30000+i`, `DENSE[i]` = 1/2/3 (bostee/colony/pukur), 2 homes per tile in 3D, built by `buildDense3()` in `street3d.js` (merged per 20x20-tile chunk, name `dense`).
 
@@ -147,11 +150,11 @@ Heights are set in `buildingHeight()` in `render3d.js`.
 (`initSignals` also cuts the corners of the 7 police crossings; `placeHelipads` adds a helicopter SPECIAL on each pad.)
 
 ### Special zones (constants near the top of `index.html`)
-- **Airport** `AIR {x0:4,x1:35,y0:28,y1:54}` sits on the Patenga peninsula; the `LAND` coast was pushed west and south (reclaimed land) to fit it.
-  - `RWY` is the runway from `a`=[8.6,51.6] to `b`=[24.6,29.3], width 2.8 tiles (about 95 m).
-  - `TERM2` (x24-28, y49-52) is the domestic terminal with a sign, canopy, jet bridge and a parked blue airliner; `AHANGAR2` (x15-19, y50-52) a second hangar.
-  - `TERM` is the terminal (x29-34, y32-39) with 3 jet bridges on its west side.
-  - `TOWER` (31,43) is the control tower with a glass cab and a radar mast.
+- **Airport** `AIR {x0:64,x1:95,y0:148,y1:174}` sits at Patenga on the west coast, just north of the beach (moved +60,+120 tiles on 2026-12-14; every airport part moved together).
+  - `RWY` is the runway from `a`=[68.6,171.6] to `b`=[84.6,149.3], width 2.8 tiles (about 95 m).
+  - `TERM2` (x84-88, y169-172) is the domestic terminal with a sign, canopy, jet bridge and a parked blue airliner; `AHANGAR2` (x75-79, y170-172) a second hangar.
+  - `TERM` is the terminal (x89-94, y152-159) with 3 jet bridges on its west side.
+  - `TOWER` (91,163) is the control tower with a glass cab and a radar mast.
   - `AHANGAR`, `ARFF` and `CARGO` are extra buildings.
   - Also: a taxiway, an apron with stand lines, a car park, two fuel tanks, baggage carts, runway edge lights, approach lights, a windsock and 2 parked airliners.
   - The security fence has gates only on its east (land) side.
@@ -174,18 +177,19 @@ Heights are set in `buildingHeight()` in `render3d.js`.
   - A brick boundary wall with a security booth.
   - 28 workers stand in the yard at shift change (07:00 to 09:30 and 17:00 to 19:30).
   - It has a 🏭 landmark.
-- **Kotwali Thana (police station):** block (4,3), `POLICE_STN`, with 3 police cars.
+- **Kotwali Thana (police station):** block (14,11), `POLICE_STN`, with 3 police cars.
 - **Walls** (`buildWalls`): wall edges round the army, airport and garments zones. A gate is left wherever a grid road runs straight into the wall (`roadIn`). The airport keeps gates only on its east side.
 
 ### Bridges
 - `buildBridges()` flood-fills BRIDGE tiles into `BRIDGES[]` and records the id per tile in `BRID`.
 - Pre-passes fill gaps: lanes ending in water/grass are extended, and bridge tiles on road columns that meet a road become ground-level junctions. Holes in a deck are filled into `BRID`.
-- Each bridge has land ramps of up to 8 tiles per side (`aw`/`ae`), with their own lengths `Rw`/`Re` (max 11 tiles).
-- Height `b.H` = min(`DECK_H=46`, what keeps the slope under **10°**). Short bridges are lower (H about 19-23).
+- Each bridge has land ramps of up to `RAMP_MAX`=16 tiles per side (`aw`/`ae`), with their own lengths `Rw`/`Re` (max 18 tiles).
+- Since 2026-12-14 a ramp may run over small grid streets and inner streets. They are cut: the last road tile gets a barricade (`RAMP_CUT`, drawn by `roadEndsAtWater`), and `CUT_NODES` removes those north-south links from the road graph. A ramp never starts inside a junction and never runs near the flyover ramps.
+- Height `b.H` = min(`DECK_H=72`, what keeps the slope under **`RAMP_DEG`=6.5°**). Now the bridges are 57-66 high (about 4-5 m), so speedboats pass under almost the whole width.
 - `deckAt(b,px)` gives the height. `deckPose(v)` puts big vehicles on front and rear axles, so a bus tilts with the ramp instead of jumping.
 - `BOAT_CLEAR=32`: boats pass where the deck is higher. The 5-6 big bridges let boats through; the short low ones do not (by design).
 - In 3D, `buildBridges3` builds the deck strip, railings, lamps, piers (only over water) and embankment sides on the land ramps.
-- There are 7 bridges now, each 10 to 20 tiles long.
+- There are 7 bridges (`BRIDGE_ROWS`): rows 86, 96 (Kalurghat), 106, 116 (BSRM), 136 (Karnaphuli) on the city stretch (row 126 Sadarghat has no bridge since 2026-12-14) and 186 (Shah Amanat), 216 (Patenga) on the port stretch. Bridges must cross a north-south part of the river: the deck is built along x only.
 
 ### Inner neighbourhood streets
 - `innerDir(bx,by,bt)` and the `INNER` map (1 = horizontal, 2 = vertical) make a 2-lane street through the middle of most bld, village and hillpara blocks.
@@ -197,10 +201,10 @@ Heights are set in `buildingHeight()` in `render3d.js`.
 - Now (map 240 wide + dense paras): **3861 homes** (127 lots + 3734 dense homes), about **9.3x** the old 416.
 
 ### Flyover, rail gates, helipads, Sholoshahar (added 2026-12-12, 3rd update)
-- **CDA Avenue flyover** `FLY {x:47T, z0:9T, z1:45T, H:80, R:11T, hw:T}` (index.html). A 2-lane road deck over the two middle lanes, with ramps (about 13°) at both ends and a median barrier. The metro now runs on top at height 150 on pillars in the median.
+- **CDA Avenue flyover** `FLY {x:147T, z0:89T, z1:125T, H:80, R:11T, hw:T, col:14, j0:8, j1:12}` (index.html). A 2-lane road deck over the two middle lanes, with ramps (about 13°) at both ends and a median barrier. The metro now runs on top at height 150 on pillars in the median.
   - `flyH(x,y)` gives the deck height; `v.fly` marks a vehicle that is up on it; `vY()`/`deckPose()` use it; `levelH(v)` keeps ground and deck traffic from blocking or hitting each other (and the train passes underneath).
   - Player: you get on at a ramp foot (`updateFlyCar`), the railings and median keep you on the deck, you cannot get out up there, and the low part of each ramp is a solid wall for ground cars.
-  - AI: a car in the inner lane of column 4 between rows j0..j1 is on the flyover (`flyAI`). It goes straight at the middle crossings and ignores their signals; cars turning onto CDA Avenue under the deck use the outer lane; about 60% of cars entering at the two end crossings take the flyover.
+  - AI: a car in the inner lane of column `FLY.col` (14) between rows j0..j1 is on the flyover (`flyAI`). It goes straight at the middle crossings and ignores their signals; cars turning onto CDA Avenue under the deck use the outer lane; about 60% of cars entering at the two end crossings take the flyover.
   - 3D: `buildFlyover()` in street3d.js (deck strip, parapets, lamps, pillars, metro beam, stations).
 - **রেলগেট (level-crossing gates)**: `railGateDown(x)` (same rule as AI waiting), `railGatePush(v)` stops the player's car at the boom; `buildRailGates()`/`updateRailGates()` draw striped booms on both sides of every crossing with flashing red lamps.
 - **Helipads** `HELIPADS[]`: airport, Medical College (park next door) and the port yard. Each has a pad with an H, lights, windsock and a parked helicopter. Landing on one pays ৳100.
@@ -377,3 +381,33 @@ perf timings are noisy; run each 2 times and compare with the pushed version on 
   - Flyover: only the player's car can drive up a ramp (`updateFlyCar`). Before, police, fire trucks and ambulances that crossed a ramp foot got `v.fly` and then circled on the deck, trying to reach ground goals, or left it. Now they stay below; a fire truck pinned against the ramp embankment within about 7 tiles of a fire stops and sprays from there (`v.wallT`). AI traffic lane changes can no longer switch a car onto or off the flyover.
   - Garments: up to 56 workers now walk along yard lanes (between the sewing halls, beside the parked staff buses, behind the vans, the west strip and the gate path). There are 56 at shift change, 34 in the daytime and 8 at night, on top of the 28 who stand (`street3d.js`, `R3.garmWalk`).
   - HUD titles: toasts were drawn left-aligned from the centre (`textAlign` left over from earlier drawing), so the text ran out of its box. They are now centred; a long toast breaks into two lines and shrinks if still too wide. On a phone it stays clear of the right-hand buttons and drops below the place name and clock if it would cover them. The mission pill on narrow screens moved below the minimap block, and the bottom vehicle line shrinks to fit.
+- 2026-12-13 (2nd): **square world, 240×240** (was 240×72). The old city is rows 0–71, unchanged.
+  - New south land across the Karnaphuli mouth (`LAND` coast points y 67–236): Anwara (villages, ponds, coastal woods, west of the river), Patiya town, Chandanaish/Satkania, and the Banskhali hills (SE).
+  - New **Sangu River** (`RIVER2`, `inSangu`), with 8 bridges on rows 86…226 (`BRIDGE_ROWS`). The other road rows end at barricades. New landmarks: Boalkhali, Patiya Bazar, Anwara Bazar, Chandanaish, Lohagara, Satkania, Banskhali Hills, Anwara/Patiya Bridge. `locName` and the big-map labels cover the south.
+  - Block types for y>70 are in `blockType`. Named south blocks: markets 17,9 and 9,12; lakes 14,13 and 12,18; park 19,16.
+  - `part` is now a `Uint32Array`. Use `PK(id)` for the building kind instead of number ranges: 1 plain, 2 tower, 3 named, 4 village/low, 5 dense. The south uses ids 1e6+ (block houses) and 2e6+i (village houses); the old city keeps its old ids, so it looks the same.
+  - `peninsula()` is limited to y<68. Before, its extrapolation turned the south coast into forest.
+  - Traffic: about 16–40 cars, kept within `TRAFFIC_R`=3600 of the player (far ones are removed). `trafficWant()` keeps the cars per crossing the same as the old city had.
+  - Ground texture is capped at 48M px on PC (6928² ≈ 29 px/tile) and 13M px on phones.
+  - Cost: load about +17%, JS heap 46 → 126 MB, render at least as fast (perf3 high about 17–21 ms for both versions; it varies). A bridge with a negative height (78,57, already there before) is clamped to 0.
+- 2026-12-14: **map redesign to real Chattogram geography** (same 240×240). Replaces the south land and Sangu River of the entry above.
+  - The owner sent a concept map. Only the geography is copied; no name, logo or art from it.
+  - Coast: Bay of Bengal on the west (`LAND`), Patenga beach at y 176–226, sea strip along the south edge.
+  - Karnaphuli (`RIVER`): in from the east at y≈58, south past the city (x 158–170), west at Sadarghat (y 146–168), south past the port (x≈116) to the sea. `RIVER_E`, `peninsula`, `RIVER2`/`inSangu` removed or made dummies.
+  - The old city centre moved **+100 x, +80 y** as one piece (blocks bx+10, by+8): stadium, CMCH, Circuit House, Agrabad towers, GEC, Kotwali, fire service, New Market, flyover (`FLY.col` 14, j 8–12), rail (`RAIL_ROW` 101, x 121–164, `RAIL_BY` 9, `railBlk()`), stations, flood zones, race route, showroom, mod shop, houses, specials, 2D roof texts, 3D hospital cross.
+  - Airport moved **+60, +120** to Patenga (`AIR` x 64–95, y 148–174).
+  - The port is now on the river's west bank (blocks 9,14–9,20 plus 10,14 and 11,14), with cargo ships tied up along the bank. There are no `PIERS`.
+  - Army base and garments zone stay where they were (north).
+  - Hills: Sitakunda (NW), Foy's Lake / Tiger Pass / CRB (blocks 6–9, 5–8) and the Boalkhali hills (east, across the river).
+  - Bridges: 8 (`BRIDGE_ROWS` 86, 96, 106, 116, 126, 136, 186, 216).
+  - A bridge lane that ends at a footpath tile next to a road is now decked through (`buildBridges` pre-pass). Before, bridge 135 westbound ran into a kerb.
+  - New/renamed landmarks: Chawkbazar, Pahartali, Patenga, Naval Academy, Shah Amanat Bridge, Karnaphuli East, Boalkhali, Patiya Bazar, Anwara Bazar. `locName` and the big-map labels follow the new areas.
+  - Test scripts updated to the new places: `shots.mjs` (air, plus new agra and port), `flyt.mjs` (reads `FLY`) and `turn3.mjs` (city nodes 13,10 · 12,9 · 11,12; the first two are next to the rail, so a stop at the rail gate is normal).
+- 2026-12-14 (2nd): **higher bridges, gentler ramps** (owner's request: speedboats should pass easily, cars should climb easily).
+  - `DECK_H` 46 → 72 and the slope limit 10° → 6.5° (`RAMP_DEG`). Ramps run up to 16 land tiles (`RAMP_MAX`) and cut the small streets they cross (barricades plus `CUT_NODES` in the road graph).
+  - Bridge heights are now 57-66 (before 29-43).
+  - Airport Road is no longer a 4-lane avenue, so the port-side bridges get long ramps.
+  - The Sadarghat bridge (row 126) was removed. Its west ramp would have hit the flyover. There are 7 bridges now.
+  - Tests: bridgebus all PASS; crash 0 through for car and CNG, 1 for the bus at 173,15 (near the army base, not a bridge); traffic2 avgSpeed 1.58, stuck 3; errload clean.
+  - boatpass reports bridge 135 "blocked": the test boat drives straight south, but the river bends west there. A boat that follows the bend passes under at deck 63-65.
+  - `shots.mjs` has a new `bside` view (side of the Kalurghat bridge).

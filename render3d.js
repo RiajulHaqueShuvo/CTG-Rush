@@ -93,7 +93,7 @@ function facadeStyle(g,h){
   const id=g.id,c=g.c;
   if(c===16||c===17||id===P_TERM)return 2;
   if(c===13||id===P_CAMPUS)return 1;
-  if(id>=9000||id>=10000)return 0;
+  if(PK(id)>=3)return 0;
   const r=hash(id,6,93);
   if(h>=FLOOR*7&&r<0.45)return 2;
   return r<0.2?1:r<0.36?3:0;
@@ -115,8 +115,9 @@ function cloudTexture(){const cv=document.createElement('canvas');cv.width=256;c
 // ---------- ground: bake the whole 2D map (roads, markings, runway, beach…) into one texture ----------
 function bakeGround(){
   // 36 px per tile, but never bigger than the GPU allows (phones: at most 4096 px wide, to save memory on the bigger map)
-  const mob=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent),mt=Math.min((R3.renderer&&R3.renderer.capabilities.maxTextureSize)||4096,mob?4096:8192);
-  const s=Math.min(0.75,mt/(MW*T),mt/(MH*T)),W=Math.floor(MW*T*s),H=Math.floor(MH*T*s);
+  const mob=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent),mt=Math.min((R3.renderer&&R3.renderer.capabilities.maxTextureSize)||4096,mob?3584:8192);
+  const s=Math.min(0.75,mt/(MW*T),mt/(MH*T),Math.sqrt((mob?13e6:48e6)/(MW*T*MH*T))), // the square map: cap the total pixels (memory), about 29 px per tile on PC
+   W=Math.floor(MW*T*s),H=Math.floor(MH*T*s);
   const oldW=cvs.width,oldH=cvs.height,oc={x:cam.x,y:cam.y,z:cam.z},ovw=VW,ovh=VH;
   cvs.width=W;cvs.height=H;ctx.setTransform(s,0,0,s,0,0);bake3D=true;
   VW=W;VH=H;cam.x=MW*T/2;cam.y=MH*T/2;cam.z=0.001; // makes every place count as "on screen" while baking
@@ -143,7 +144,7 @@ function buildingHeight(pid,c,tiles){
   if(pid===P_HANGAR)return FLOOR*3.2;if(pid===P_FIRE)return FLOOR*2;if(pid===P_POLICE)return FLOOR*3;
   if(pid===P_GARM_A||pid===P_GARM_B)return FLOOR*5;if(pid===P_GARM_W)return FLOOR*2.4;if(pid===P_GARM_O)return FLOOR*4;if(pid===P_GARM_C)return FLOOR*2;
   if(pid===P_ARMY_B1||pid===P_ARMY_B2||pid===P_ARMY_B3)return FLOOR*3;if(pid===P_MESS)return FLOOR*2;if(pid===P_AMOSQ)return FLOOR*1.6;if(pid===P_MOTOR)return FLOOR*1.6;if(pid===P_AHQ)return FLOOR*3;if(pid===P_HANGAR2)return FLOOR*3.2;
-  if(pid===P_AHANGAR)return FLOOR*4;if(pid===P_ARFF)return FLOOR*2;if(pid===P_CARGO)return FLOOR*2.2;if(pid>=10000)return FLOOR*1.1;
+  if(pid===P_AHANGAR)return FLOOR*4;if(pid===P_ARFF)return FLOOR*2;if(pid===P_CARGO)return FLOOR*2.2;if(PK(pid)>=4)return FLOOR*1.1;
   if(c===16||c===17)return FLOOR*(10+Math.floor(hash(pid,3,90)*8));
   return FLOOR*(2+Math.floor(hash(pid,4,91)*6));
 }
@@ -151,14 +152,14 @@ function wallOf(color,st){const W_=col('#ffffff');return st===1?col('#f6efe9').c
   st===3?col(color).clone().lerp(W_,0.25).multiplyScalar(0.92).getStyle():col(color).clone().lerp(W_,0.38).getStyle();}
 // most one-tile houses in the normal blocks are really two narrow buildings side by side, each with its own height and colour
 function bLots(g,h){const x0=g.x0*T+3,x1=(g.x1+1)*T-3,z0=g.y0*T+3,z1=(g.y1+1)*T-3,color=ROOF[g.c]||'#c9b79c';
-  if(g.id>=5000||g.n!==1||hash(g.id,6,95)>0.35)return[{x0,x1,z0,z1,h,hid:g.id,color}];  // most lots are one proper building now (narrow slivers looked unreal)
+  if(PK(g.id)>=2||g.n!==1||hash(g.id,6,95)>0.35)return[{x0,x1,z0,z1,h,hid:g.id,color}];  // most lots are one proper building now (narrow slivers looked unreal)
   h=Math.min(h,FLOOR*3);const f=0.4+hash(g.id,8,97)*0.2,h2=FLOOR*(2+Math.floor(hash(g.id,9,98)*2)),c2=ROOF[(g.c+1+Math.floor(hash(g.id,10,99)*(NROOF-1)))%NROOF]||color,hid=g.id+70000;
   if(hash(g.id,7,96)<0.5){const m=x0+(x1-x0)*f;return[{x0,x1:m-0.6,z0,z1,h,hid:g.id,color},{x0:m+0.6,x1,z0,z1,h:h2,hid,color:c2}];}
   const m=z0+(z1-z0)*f;return[{x0,x1,z0,z1:m-0.6,h,hid:g.id,color},{x0,x1,z0:m+0.6,z1,h:h2,hid,color:c2}];}
 function buildCity(scene){
   // group building tiles by building id
   const groups=new Map();
-  for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){const i=y*MW+x;if(map[i]!==BLD||part[i]>=30000)continue;const id=part[i]||(20000+i); // dense-para homes are built by buildDense3 (street3d.js)
+  for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){const i=y*MW+x;if(map[i]!==BLD||PK(part[i])===5)continue;const id=part[i]||(2e6+i); // dense-para homes are built by buildDense3 (street3d.js)
     let g=groups.get(id);if(!g){g={id,x0:x,x1:x,y0:y,y1:y,n:0,c:colr[i],tiles:[]};groups.set(id,g);}
     g.x0=Math.min(g.x0,x);g.x1=Math.max(g.x1,x);g.y0=Math.min(g.y0,y);g.y1=Math.max(g.y1,y);g.n++;g.tiles.push([x,y]);}
   // buildings are merged per style AND per 20x20-tile chunk, so the camera skips chunks that are off screen or past the fog
@@ -172,7 +173,7 @@ function buildCity(scene){
     if(rect)for(const Lt of bLots(g,h)){const {x0,x1,z0,z1}=Lt,h=Lt.h,gid=Lt.hid,color=Lt.color,roof=col(color).clone().multiplyScalar(1.12).getStyle(),wall=wallOf(color,st),nar=(x1-x0)<34||(z1-z0)<34;
       boxes.push({x0,x1,z0,z1,y0:0,y1:h,c:wall,roof,uv:true});
       const dark=col(color).clone().multiplyScalar(0.62).getStyle(),rim=col(wall).clone().multiplyScalar(0.93).getStyle();
-      if(g.id<10000&&h>FLOOR*1.5){
+      if(PK(g.id)<=3&&h>FLOOR*1.5){
         boxes.push({x0:x0-1,x1:x1+1,z0:z0-1,z1:z1+1,y0:0,y1:2.5*U,c:dark});                              // ground-floor band
         boxes.push({x0:x0-1,x1:x1+1,z0:z0-1,z1:z1+1,y0:2.5*U,y1:2.5*U+2,c:rim});                           // ledge over the shops
         const ph=st===2?3:0.9*U; // roof wall about waist high
@@ -183,7 +184,7 @@ function buildCity(scene){
         if(st!==2)for(let f=2;f*FLOOR<h-6;f++)boxes.push({x0:x0-0.9,x1:x1+0.9,z0:z0-0.9,z1:z1+0.9,y0:f*FLOOR-1.2,y1:f*FLOOR+0.4,c:slab});
         for(const [px,pz] of[[x0,z0],[x1,z0],[x0,z1],[x1,z1]])boxes.push({x0:px-1.4,x1:px+1.4,z0:pz-1.4,z1:pz+1.4,y0:2.5*U+2,y1:h+(st===2?0:ph),c:pil});
         // balconies with railings and window sunshades (chajja) on the side that faces the street
-        if(st!==2&&g.id<5000){const wk=t=>t===SIDE||t===ROAD||t===DROAD||t===MARKET;let fx=0,fz=0;
+        if(st!==2&&PK(g.id)<=1){const wk=t=>t===SIDE||t===ROAD||t===DROAD||t===MARKET;let fx=0,fz=0;
           if(wk(tileAt(g.x0,g.y1+1)))fz=1;else if(wk(tileAt(g.x0,g.y0-1)))fz=-1;else if(wk(tileAt(g.x1+1,g.y0)))fx=1;else if(wk(tileAt(g.x0-1,g.y0)))fx=-1;
           if(fx||fz){const rl=hash(gid,11,93)<0.5?'#f2f2f2':'#5f6368',sun=col(wall).clone().multiplyScalar(0.78).getStyle();
             for(let f=1;f*FLOOR<h-8;f++){const y=f*FLOOR;
@@ -226,8 +227,8 @@ function buildCity(scene){
   R3.bmesh=R3.bmeshes[0];R3.bmat=R3.bmats[0];
   // roof details: hospital cross, mazar dome, stadium is open in the middle (tiles)
   const extra=[];
-  extra.push(B(60,3,18,52*T,buildingHeight(P_HOSP),12*T,'#e53935'),B(18,3,60,52*T,buildingHeight(P_HOSP),12*T,'#e53935'));
-  const dome=new THREE.Mesh(new THREE.SphereGeometry(40,12,8,0,Math.PI*2,0,Math.PI/2),new THREE.MeshLambertMaterial({color:0x1e8449}));dome.position.set(82*T,FLOOR*2,42*T);dome.castShadow=true;scene.add(dome);
+  extra.push(B(60,3,18,152*T,buildingHeight(P_HOSP),92*T,'#e53935'),B(18,3,60,152*T,buildingHeight(P_HOSP),92*T,'#e53935'));
+  const dome=new THREE.Mesh(new THREE.SphereGeometry(40,12,8,0,Math.PI*2,0,Math.PI/2),new THREE.MeshLambertMaterial({color:0x1e8449}));dome.position.set(92*T,FLOOR*2,42*T);dome.castShadow=true;scene.add(dome);
   // props: port containers, market stalls, bridge rails, kiosks
   for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){const t=map[y*MW+x],px=x*T,pz=y*T;
     if(t===CONT)extra.push({x0:px+2,x1:px+T-2,z0:pz+6,z1:pz+T-6,y0:0,y1:2.6*U,c:CONTC[colr[y*MW+x]]});

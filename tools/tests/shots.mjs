@@ -12,7 +12,10 @@ const fixed={
    const bt=makeVehicle('boat',cx+20,cz+1.2*T,-Math.PI/2);bt.ai='parked';vehicles.push(bt);const c1=makeVehicle('car',cx-70,b.y0*T+T*0.5,0);c1.ai='parked';vehicles.push(c1);const c2=makeVehicle('bus',b.X0+60,(b.y1+0.5)*T,Math.PI);c2.ai='parked';vehicles.push(c2);
    return {p:[cx-260,40,cz+330],l:[cx,30,cz]};})()`,
  bridge2:`(()=>{const b=BRIDGES[0],cx=(b.X0+b.X1)/2,cz=(b.y0+b.y1+1)/2*T;player.x=cx;player.y=cz+8*T;return {p:[b.X0-200,140,cz+240],l:[cx,30,cz]};})()`,
- air:`(()=>{gameMin=10*60;player.x=37*T;player.y=40*T;return {p:[30*T,900,66*T],l:[18*T,0,40*T]};})()`,
+ air:`(()=>{gameMin=10*60;player.x=97*T;player.y=160*T;return {p:[90*T,900,186*T],l:[78*T,0,160*T]};})()`,
+ bside:`(()=>{const b=BRIDGES[1],cx=(b.S0+b.S1)/2;player.x=cx;player.y=(b.y1+14)*T;const bt=makeVehicle('boat',(b.x0+5)*T,(b.y1+2.5)*T,-Math.PI/2);bt.ai='parked';vehicles.push(bt);const c1=makeVehicle('bus',b.S0+3*T,(b.y1+0.5)*T,0);c1.ai='parked';vehicles.push(c1);return {p:[cx,70,(b.y1+16)*T],l:[cx,40,b.y0*T]};})()`,
+ agra:`(()=>{player.x=142*T;player.y=122*T;return {p:[128*T,520,142*T],l:[146*T,0,118*T]};})()`,
+ port:`(()=>{player.x=104*T;player.y=190*T;return {p:[92*T,560,212*T],l:[112*T,0,188*T]};})()`,
  fly:`(()=>{gameMin=10*60;player.x=50*T;player.y=50*T;for(const m of R3.scene.children)if(m.material&&m.material.transparent&&m.geometry&&m.geometry.type==="CylinderGeometry")m.visible=false;for(let k=0;k<4;k++){const v=makeVehicle(k%2?'bus':'car',(k<2?46.5:47.5)*T,(14+k*6)*T,k<2?-Math.PI/2:Math.PI/2);v.ai='parked';v.fly=true;vehicles.push(v);}jobs.length=0;return {p:[47*T,330,58*T],l:[47*T,70,36*T]};})()`,
  gate:`(()=>{gameMin=10*60;train.pos=40*T;train.speed=1;train.stopT=0;for(let k=0;k<5;k++)update();train.pos=40*T;player.x=56*T;player.y=24*T;return {p:[56*T,120,26*T],l:[47*T,10,21*T]};})()`,
  sholo:`(()=>{gameMin=17*60;const s=STATIONS[2];player.x=s.x+60;player.y=(RAIL_ROW+3.2)*T;for(let k=0;k<200;k++)update();return {p:[s.x-3*T,95,(RAIL_ROW+6)*T],l:[s.x+T,20,(RAIL_ROW+1.5)*T]};})()`,

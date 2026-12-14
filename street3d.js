@@ -230,11 +230,11 @@ function buildFlyover(scene){
   // pillars in the median carry the road deck and, higher up, the metro beam; none on the crossings or the railway
   const vb=[];FLY.pillars=[];
   vb.push(B(44,8,VY1-VY0+4*T,VX,DH,(VY0+VY1)/2,'#c9c4b8'),B(3,10,VY1-VY0+4*T,VX-21,DH+8,(VY0+VY1)/2,'#b0aa9c'),B(3,10,VY1-VY0+4*T,VX+21,DH+8,(VY0+VY1)/2,'#b0aa9c'));
-  for(let z=VY0-T;z<VY1+2*T;z+=3*T){const zr=Math.floor(z/T);if(Math.abs(z/T-RAIL_ROW-0.5)<1.2||isRoadLine(zr,RL_Y)||isRoadLine(zr-1,RL_Y)||isRoadLine(zr+1,RL_Y)||tileAt(46,zr)!==ROAD)continue;
+  for(let z=VY0-T;z<VY1+2*T;z+=3*T){const zr=Math.floor(z/T);if(Math.abs(z/T-RAIL_ROW-0.5)<1.2||isRoadLine(zr,RL_Y)||isRoadLine(zr-1,RL_Y)||isRoadLine(zr+1,RL_Y)||tileAt(FLY.x/T-1|0,zr)!==ROAD)continue;
     const h=flyH(VX,z);vb.push(B(8,DH,8,VX,0,z,'#bdb8ad'),B(52,10,16,VX,DH-10,z,'#aaa496'));FLY.pillars.push(z);
     if(h>=40){vb.push(B(14,h-9,14,VX,0,z,'#b5b0a4'),B(2*E,7,14,VX,h-16,z,'#a9a396'));obc(VX,z,16,16);}}
   // two metro stations (platform + roof); their legs stand on the footpaths, clear of the road
-  for(const sz of[18.5*T,40.5*T]){vb.push(B(236,4,4*T,VX,DH+66,sz,'#d35400'),B(228,10,4*T,VX,DH,sz,'#e5e0d3'));
+  for(const sz of[98.5*T,120.5*T]){vb.push(B(236,4,4*T,VX,DH+66,sz,'#d35400'),B(228,10,4*T,VX,DH,sz,'#e5e0d3'));
     for(const sx of[-1,1])for(const dz of[-0.3*T,0.9*T]){const lx=VX+sx*108,lz=sz+dz;if(tileAtP(lx,lz)===ROAD)continue;vb.push(B(8,DH,8,lx,0,lz,'#bdb8ad'));obc(lx,lz,8,8);}}
   // street lamps on the flyover parapets
   for(let z=VY0+T;z<VY1;z+=2*T){const h=flyH(VX,z);for(const sx of[-1,1]){const x=VX+sx*(E-1);vb.push(B(1.6,34,1.6,x,h+8,z,'#7f8c8d'),B(10,1.4,2.4,x-sx*5,h+41,z,'#7f8c8d'),B(4,1.4,3,x-sx*9,h+40,z,'#fff6d5'));(R3.flyLamps=R3.flyLamps||[]).push([x-sx*9,h+39,z]);}}
@@ -324,7 +324,7 @@ function buildDense3(scene){
   const walk=(x,y)=>{const t=tileAt(x,y);return t===SIDE||t===ROAD||t===DROAD||t===PARK||t===GRASS||t===MARKET;};
   const WALL_B=['#9ea7ad','#b08d57','#a0522d','#4f7fa8','#6b8f5e','#c48a8a','#8d8f86','#b9a27a'],ROOF_B=['#8a4b2a','#a0623d','#8f9aa3','#2f6db5','#b3b8bb','#7d8a91'];
   const WALL_C=['#e8d8b0','#cfe3d0','#f2c6b4','#c9d7ea','#f0e3a0','#e5c3d9','#f4f1ea','#d9c2a5','#bfe0dd','#f3b9a0'];
-  for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){const i=y*MW+x;if(map[i]!==BLD||part[i]<30000)continue;
+  for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){const i=y*MW+x;if(map[i]!==BLD||PK(part[i])!==5)continue;
     const key=((x/CH)|0)+','+((y/CH)|0);let C=chunks.get(key);if(!C)chunks.set(key,C={p:[],n:[],c:[]});
     let ucx=0,ucy=0,ucz=0; // centre of the home being built: every quad is turned to face away from it (so only front faces are needed)
     const q=(a,b,c,d,col,shade=1)=>{
@@ -436,7 +436,7 @@ function buildFacilities3(scene){
     for(let k=1;k<=6;k++){const px=(ax-ux*k*0.8)*T,pz=(ay-uy*k*0.8)*T;cyl(px,pz,0.5,6,'#777');box(px-12*Math.abs(uy)-1,6,pz-12*Math.abs(ux)-1,px+12*Math.abs(uy)+1,7.5,pz+12*Math.abs(ux)+1,'#ffffff');}
     const wx=(ax+ux*len*0.5)*T+uy*(w+40),wz=(ay+uy*len*0.5)*T-ux*(w+40);cyl(wx,wz,0.6,50,'#bbb');g(new THREE.ConeGeometry(4,22,8,1,true).rotateZ(Math.PI/2).translate(wx+11,48,wz),'#ff7a1a');
     // fuel farm, baggage carts, ground power units
-    for(const [fx,fz] of[[33.4,44.4],[33.4,46.2]])g(new THREE.CylinderGeometry(20,20,30,14).translate(fx*T,15,fz*T),'#eceff1'),ob(fx*T-20,fz*T-20,fx*T+20,fz*T+20);
+    for(const [fx,fz] of[[93.4,164.4],[93.4,166.2]])g(new THREE.CylinderGeometry(20,20,30,14).translate(fx*T,15,fz*T),'#eceff1'),ob(fx*T-20,fz*T-20,fx*T+20,fz*T+20);
     for(let k=0;k<6;k++){const bx_=(TERM.x0-3.6)*T+k*16,bz=(TERM.y1+1.6)*T;box(bx_,2,bz-4,bx_+12,7,bz+4,k%3===0?'#f4b400':'#6d7378');}
   }
   // ===== CANTONMENT =====
@@ -711,7 +711,7 @@ function buildStreetLife(scene){
   const pm=new THREE.Mesh(boxesGeometry(props,false),new THREE.MeshLambertMaterial({vertexColors:true}));pm.castShadow=true;pm.receiveShadow=true;scene.add(pm);
 
   // shop signs over ground floors that face a footpath; billboards on some tall roofs
-  const groups=new Map();for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){const i=y*MW+x;if(map[i]!==BLD||!part[i]||part[i]>=9000)continue;const id=part[i];
+  const groups=new Map();for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){const i=y*MW+x;if(map[i]!==BLD||!part[i]||PK(part[i])>=3)continue;const id=part[i];
     let g=groups.get(id);if(!g){g={id,x0:x,x1:x,y0:y,y1:y,n:0,c:colr[i]};groups.set(id,g);}g.x0=Math.min(g.x0,x);g.x1=Math.max(g.x1,x);g.y0=Math.min(g.y0,y);g.y1=Math.max(g.y1,y);g.n++;}
   const signQ=[],adQ=[],balc=[],cloth=[],shopQ=[];const NS=SHOPS.length;const AW=['#1e88e5','#43a047','#e53935','#f9a825','#00897b','#6d4c41'];
   for(const g of groups.values()){if((g.x1-g.x0+1)*(g.y1-g.y0+1)!==g.n)continue;const lots=bLots(g,buildingHeight(g.id,g.c,g.n)),hgt=Math.min(...lots.map(l=>l.h));if(hgt<=FLOOR_*1.5)continue;

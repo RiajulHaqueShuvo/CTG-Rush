@@ -4,7 +4,7 @@ const c=await openChrome('http://127.0.0.1:8765/index.html',{prof,w:900,h:600,po
 for(let k=0;k<120;k++){if(await c.ev(`!!(window.R3&&R3.ready&&!document.getElementById('play').disabled)`).catch(()=>false))break;await new Promise(r=>setTimeout(r,250));}
 await c.ev(`document.getElementById('play').click();`);await new Promise(r=>setTimeout(r,1500));
 console.log(await c.ev(`(()=>{const out=[];
- for(const N of [[8,3],[4,2],[9,2]])for(const type of ['car','bus','truck'])for(const [lbl,key,lane] of [['left','KeyA',-0.5],['right','KeyD',-0.5]]){
+ for(const N of [[13,10],[12,9],[11,12]])for(const type of ['car','bus','truck'])for(const [lbl,key,lane] of [['left','KeyA',-0.5],['right','KeyD',-0.5]]){
   const p=nodePos(...N);const v=makeVehicle(type,p.x-6*T,p.y+T*lane,0);vehicles.push(v);v.ai='player';player.car=v;let maxRun=0,run=0,turnStart=null,hits=new Set();const startA=0;
   for(let f=0;f<500;f++){for(const o of vehicles)if(o!==v&&o.ai!=='parked'){o.x=-9e3;o.y=-9e3;}
     for(const k in keys)keys[k]=false;keys.KeyW=Math.abs(v.speed)<2.6;
