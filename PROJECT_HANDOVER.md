@@ -59,7 +59,7 @@ Since 2026-12-14 the repo is a **game hub**. The root `index.html` is the hub pa
 | `/index.html` | n/a | The hub page: one card per game, built from `/games.js` |
 | `/games.js` | n/a | The game list: id, title, Bangla title, text, folder, picture, tags, status (`live` / `new` / `soon`) |
 | `/tools/tests/` | n/a | Test scripts (see section 9). They open `http://127.0.0.1:8765/ctg-rush/index.html`; start the server in the repo root. |
-| `/cng-run/index.html` | 774 | **CNG Run** v2, the second game: a city grid with junctions (see section 13). All code is in this one file. |
+| `/cng-run/index.html` | 920 | **CNG Run** v2, the second game: a city grid with junctions (see section 13). All code is in this one file. |
 | `/cng-run/lib/three.min.js`, `/cng-run/og.jpg` | n/a | Its own copy of three.js r149 and its share picture (1200x630) |
 | `README.md` | n/a | Player-facing readme with controls and features |
 | `PROJECT_HANDOVER.md` | n/a | This file |
@@ -405,11 +405,18 @@ A small, original city-driving game. You drive a CNG auto-rickshaw anywhere in a
 - Autopilot that follows the GPS route: picks up a passenger, makes real turns and finishes the trip.
 - Phone view (375×812) checked; nav text moved so it does not cover the minimap.
 
-**Ideas not built yet** (from the owner's list)
-- zone permits / syndicate stand queue
-- in-game radio
-- off-road shortcuts and bamboo bridges
-- Eid / Pohela Boishakh / rain events
+**v2.1 additions (2026-12-14, 9th change)**
+- **Chandabaj that stops you + chase.** Coming near a chandabaj spot on its side, one man walks into YOUR lane and the CNG is forced to stop in front of him (`features`, chanda branch). Dialog as before. After any payment he jumps on a bike with a 💰 bag (paid amount + ৳260–720) and flees (`startChase`): an AI bike that ignores other vehicles and red lights, 12.3 m/s. Ram him (relative speed > 1 m/s) → `catchChanda`: bike falls, all his money is yours, +1 star. He escapes if 170 m away or after 75 s (`chaseTick`). Red arrow + flashing map dot + HUD timer during the chase.
+- **Repair shops** (`repair`, 4): mistri shed with a CNG on blocks. Stop → full repair ৳3 per missing hp, or joda-tali +30% for ৳70 (`openRepair`).
+- **CNG stands / syndicate** (`stand`, 3, on avenues): line card ৳600 (`save.card`, once). With card: pay ৳20, wait 6 s in line next to the stand (drive away = lose it, `standQueue`), then a premium passenger (fare ×1.4). Picking up a normal passenger within 70 m of a stand without a card costs ৳50.
+- **More vehicles**: ambulance (siren sound near you), microbus, pickup, van-rickshaw, bicycle. `VT.kerb` marks slow kerb-lane types (rickshaw, van, cycle).
+- **Roadside rubbish** (`rubbish`): garbage piles, bins, sacks, brick/sand heaps, boxes, big green garbage containers on side streets, plastic in the gutter. **Parked** rickshaws/vans/cycles/bikes on footpaths (`PARK`, one merged group).
+- **Goli shortcuts** (`ALLEY_BLOCKS`, `buildAlley`): 6 blocks are split by a 6 m brick lane with a khal and a bamboo bridge (the khal is solid except over the bridge). Speed cap 10 m/s, bumpy, bridge creaks. Brown on the map. Only the player uses them.
+- **Radio** (N key / 📻 button, `RADIO`, `radioTick`): Chattala-FM (pop loop) and Baul-FM made with WebAudio, and Traffic-FM, which reads real news every 11 s: where police / chandabaj / mistri are, jams, weather.
+- **Day events** (`dayEvent`, `EVT`): day%7==0 Eid (fare ×1.5, 13 stops), day%5==3 rain (rain streaks, grey sky, wet dark road, grip 0.62, fare ×1.3), day%9==4 Pohela Boishakh (rickshaws ×2.5, fare ×1.25). A banner shows at the start of the day.
+- Tests: chase caught in ~17 s with a scripted chaser (৳580); 4 min traffic with the new types: no errors, no overlaps, no deadlock; a full Eid day by autopilot: no errors; stand queue, repair and radio checked; phone view checked. About 220 draw calls on HIGH (same as before).
+
+**Ideas not built yet**: nothing from the owner's first list of 10.
 
 ## 12. Change log (add a line for every change)
 
@@ -489,3 +496,4 @@ A small, original city-driving game. You drive a CNG auto-rickshaw anywhere in a
 - 2026-12-14 (6th): **new game CNG Run** in `cng-run/` (see section 13) and a hub card in `games.js` (status `new`). The game covers six of the owner's ten ideas: bargaining and meter, odd passengers, police checkpost and papers, garage and fleet, tea and energy, and slow-motion close calls. Roads have 4 or 6 lanes a side. README has a short CNG Run line.
 - 2026-12-14 (7th): the hub loads `games.js?v=2`. Browsers had kept the old game list for up to 10 minutes, so the CNG Run card did not show. **Raise the `?v=` number in `/index.html` every time `games.js` changes.**
 - 2026-12-14 (8th): **CNG Run v2** — rebuilt as a city grid: free driving (reverse, turns), 7×7 roads with 49 junctions and signals, avenues 3+3 lanes with a median, side streets 2+2, rounded corners, junction-following traffic AI, chandabaj spots, police checkposts on avenues, GPS route + minimap + big map, night window glow, Graphics HIGH/LOW. New og.jpg. Hub `games.js` text updated and the hub now loads `games.js?v=3`.
+- 2026-12-14 (9th): **CNG Run v2.1** — chandabaj stops the CNG, then flees with his money bag (ram him to take it all); 4 repair shops; 3 CNG stands with line card and queue; ambulance, microbus, pickup, van-rickshaw, bicycle; roadside rubbish and parked rickshaws; 6 brick goli shortcuts with khal and bamboo bridge; radio (N); Eid / rain / Boishakh days. All 10 of the owner's CNG ideas are now in.

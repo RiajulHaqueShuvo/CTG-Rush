@@ -19,7 +19,7 @@ window.GAMES = [
     id: 'cng-run',
     title: 'CNG Run',
     bn: 'সিএনজি রান',
-    desc: 'Drive a CNG anywhere in a Chattogram city: 3+3 lane avenues, junctions with signals, rickshaws, chandabaj and police checkposts. Bargain fares and build your own CNG fleet.',
+    desc: 'Drive a CNG anywhere in a Chattogram city: 3+3 lane avenues, golis and bamboo bridges, police checkposts. Chase the chandabaj for his money bag, bargain fares and build your own CNG fleet.',
     path: 'cng-run/',
     img: 'cng-run/og.jpg',
     emoji: '🛺',
