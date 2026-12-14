@@ -11,8 +11,8 @@ Last updated: 2026-12-12
 - **CTG Rush** is an original open-world driving game (GTA-like gameplay, but original names, art, story and music). It is set in a Chattogram-style port city in Bangladesh and runs in any web browser on PC and phone.
 - **Live site:** https://riajulhaqueshuvo.github.io/CTG-Rush/
 - **Repo:** https://github.com/RiajulHaqueShuvo/CTG-Rush (branch `main`, published with GitHub Pages; a push goes live in about 1 to 3 minutes).
-- **Local folder:** `%USERPROFILE%\OneDrive\Desktop\Business\Bornoayan\ctg-rush\`, which is its own git repo.
-- **Docs folder (outside the repo):** `%USERPROFILE%\OneDrive\Desktop\Business\Bornoayan\game-dev-kit\`
+- **Local folder:** `%USERPROFILE%\OneDrive\Desktop\Business\CTG-Game\` (moved here on 2026-12-14), which is its own git repo. The game itself is in its `ctg-rush\` subfolder.
+- **Docs folder:** `%USERPROFILE%\OneDrive\Desktop\Business\CTG-Game\game-dev-kit\`. It sits inside the repo folder but is not pushed (`.gitignore`). `map-redesign-preview\` is also kept there and ignored.
   - `GAME_SKILLS.md` is the playbook of skills and features, plus a change log.
   - `GITHUB_LINKS.md` holds the links.
   - It also has screenshot grids.
@@ -420,3 +420,4 @@ perf timings are noisy; run each 2 times and compare with the pushed version on 
   - The game's start screen has a "← All games" link (`#hub-link`) back to `../`.
   - The game's address is now https://riajulhaqueshuvo.github.io/CTG-Rush/ctg-rush/ (og:url and og:image updated). The old address opens the hub, which has a CTG Rush card.
   - The test scripts and the reel tools point at `/ctg-rush/index.html`. `.claude/launch.json` still serves the repo root on 8765.
+- 2026-12-14 (4th): the whole project moved from `Business\Bornoayan\ctg-rush\` to `Business\CTG-Game\` (repo, `.git` and `.claude` included). `game-dev-kit\` and `map-redesign-preview\` moved in too and are git-ignored. The Claude session now opens in `CTG-Game`.
