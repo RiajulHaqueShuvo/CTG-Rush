@@ -59,7 +59,7 @@ Since 2026-12-14 the repo is a **game hub**. The root `index.html` is the hub pa
 | `/index.html` | n/a | The hub page: one card per game, built from `/games.js` |
 | `/games.js` | n/a | The game list: id, title, Bangla title, text, folder, picture, tags, status (`live` / `new` / `soon`) |
 | `/tools/tests/` | n/a | Test scripts (see section 9). They open `http://127.0.0.1:8765/ctg-rush/index.html`; start the server in the repo root. |
-| `/cng-run/index.html` | 560 | **CNG Run**, the second game (see section 13). All code is in this one file. |
+| `/cng-run/index.html` | 774 | **CNG Run** v2, the second game: a city grid with junctions (see section 13). All code is in this one file. |
 | `/cng-run/lib/three.min.js`, `/cng-run/og.jpg` | n/a | Its own copy of three.js r149 and its share picture (1200x630) |
 | `README.md` | n/a | Player-facing readme with controls and features |
 | `PROJECT_HANDOVER.md` | n/a | This file |
@@ -356,73 +356,60 @@ perf timings are noisy; run each 2 times and compare with the pushed version on 
   - a garments shift-change rush on nearby roads
   - Patenga beach promenade
 
-## 13. CNG Run (`cng-run/`, added 2026-12-14)
+## 13. CNG Run (`cng-run/`, added 2026-12-14, rebuilt as v2 the same day)
 
-A small, original lane-driving game. You drive a CNG auto-rickshaw on an endless Chattogram road and earn money day by day. All code is in `cng-run/index.html`: one inline script (globals, `'use strict'`) after a home-check script.
+A small, original city-driving game. You drive a CNG auto-rickshaw anywhere in a Chattogram city grid and earn money day by day. All code is in `cng-run/index.html`: one inline script (globals, `'use strict'`) after a home-check script. The v1 endless straight road was replaced by v2 because the owner wanted free driving, left/right turns and 3+3 lanes.
 
-**Road**
-- 1 unit = 1 metre. The road runs along -z; `s` = distance (z = -s).
-- We drive on the left: our side is x < 0, the median is at x = 0 and oncoming traffic is at x > 0.
-- `SECS` is a list of road sections, each 380–800 m long with 4 or 6 lanes per side and a name (`ROADS4`/`ROADS6`).
-- Lanes change over a 60 m taper (`TAP`). `lanesAt(s)` and `lanesAhead(s,look)` give the lane count. Lane m=0 is next to the median and m=n-1 is the kerb lane, where passengers wait.
-- The world is built in 24 m chunks (`CL`) from about 60 m behind to 330 m ahead.
+**City and roads**
+- 1 unit = 1 metre, x = east, z = south. We drive on the LEFT.
+- Grid of `NL`=7 road lines each way, `SP`=150 m apart → 49 junctions (`NODES`), 6×6 inner blocks plus 4 outer bands of buildings.
+- Lines 0, 3 and 6 are avenues: **3 lanes each way + a raised median** (`medH`=0.7). The others are 2+2 streets with a double yellow line. `LW`=3.3 m lanes, `FOOT`=4.5 m footpath.
+- Each road segment is two directed edges (`mkEdge` → `EDGES`, `EMAP['a>b']`). Edge left vector `L=(dz,-dx)`. Lane offset `laneOff(e,m)=med+(m+0.5)*LW`; m=0 is next to the median, m=n-1 is the kerb lane. `s0`/`s1` = start / stop line of an edge.
+- Block corners are rounded (`RC`=5 m): `roundPave` makes the pavement shape and the curved kerb, and `rectPush` uses rounded rectangles, so a left turn from the kerb lane does not scrape the corner.
+- Signals: junctions with 3+ roads and at least one avenue (`ctrl`). `sig(node,axis)` → G/Y/R on a 27 s cycle with a random offset per junction. Bulbs are one InstancedMesh (`updateBulbs`).
+- Road names (`H_NAMES`, `V_NAMES`) and area names (`AREAS`, per block, `areaAt`).
 
-**Draw calls**
-- `mergeGroup(root)` joins every mesh of a chunk or vehicle into one mesh per material.
-- `sharedMat` turns plain Lambert colours into one vertex-colour material. All shop signs share one atlas (`SIGN_ATLAS`, `signGeo`).
-- The result is about 40–60 draw calls, down from about 980.
-- Always call `mergeGroup` on new static groups and `disposeGroup` when removing them.
+**Player** (`PL`, `updatePlayer`)
+- Bicycle steering model: heading `PL.h`, forward `(-sin h, -cos h)`. W/↑ gas, S/↓ brake then reverse (to −4.5 m/s), Space brake, A/D steer (less steering at speed).
+- Collisions: two circles on the CNG against `RECTS` (blocks and medians) and against every AI vehicle (circles along its length). Hard hits cost health (`hurt`).
+- R (or the pause menu) puts the CNG back in the kerb lane (`resetToRoad`). C changes camera. The camera is pulled in so it never goes inside a building, and AI vehicles right next to the camera are hidden.
 
-**Traffic** (`traffic[]`)
-- Types: car, bus, truck, rickshaw, bike and CNG (`VT`). Each vehicle keeps a gap, overtakes slow leaders and merges when its lane ends.
-- Soft vehicles (rickshaw, bike, CNG) may move aside when you press H, with a chance set by the horn upgrade.
-- Oncoming traffic (`oncoming[]`) is decoration only.
+**Traffic AI** (`AG[]`, `agentStep`)
+- Vehicles follow edges and lanes, pick the next edge at a junction (`chooseNext`, straight is more likely), move to the right lane early (kerb lane for left, lane 0 for right/U-turn) and drive a Bezier curve through the junction (`startTurn`).
+- `lead()` keeps the gap to whoever is ahead (the player too). They stop at red/yellow. If one is stuck for 4.5 s without a reason it becomes a "ghost" for 2.5 s and drives through (a deadlock breaker; about 2 per 4 game minutes).
+- Types: car, bus, truck, rickshaw (always kerb lane, slow), bike, CNG, leguna. Avenues get more buses/trucks (`W_MAIN`), side streets more rickshaws (`W_SEC`). 56 vehicles on HIGH, 34 on LOW, most spawned within 240 m of the player.
 
-**Features**
-- Each chunk can have at most one of these, never on a taper:
-  - 🟩 passenger stop (`stop`)
-  - ☕ tea stall (`tea`)
-  - 🚓 police checkpost (`police`, every 70 chunks)
-- To use one, stop in the kerb lane within 8 m: under 2.6 m/s, or 1.6 m/s for police.
-- Driving past a checkpost without stopping costs a ৳300 fine. A warning toast shows 140 m before it, and another when your lane is ending.
+**Features** (placed with a fixed seed, `sd=777`)
+- 10 ☕ tea stalls, 3 🚓 police checkposts (on avenues), 4 😠 chandabaj spots, and 9 🟩 passenger stops that keep respawning near you.
+- Police: stop in the zone (< 1.6 m/s). Expired papers → official fine ৳250 each, or a ৳100 bribe with a 30% chance of being filmed (+৳600). Driving through without stopping = ৳300 fine. Warning toast 40–150 m before.
+- Chandabaj: one man walks into the kerb lane as you come. Stop → pay ৳60 / bargain ৳30 (55%, else they want ৳90) / refuse (50% they hit the CNG, −15 hp) / call 999 (40% police come, +1 star; else ৳100). Drive past → a brick: −8 hp in the outer lanes, 40% chance otherwise.
+- Passengers: same as v1 (bargain, meter, odd passengers, stars). Destinations are 400–1500 m by road (`pickDest`).
 
-**Passengers** (`makePassenger`)
-- About 22% of passengers are odd ones (`ODD`): borjatri (hurry plus tip), YouTuber (close calls pay ৳15 extra; 3 or more = viral ৳100), foreign tourist (2–3x fare, no tip after a crash), exam student, and a man with a goat.
-- The fare offer is about 80–98% of the meter fare. `meterFare` = 60 + 45 per km, in steps of ৳5.
-- Bargain options (`openOffer`): accept, ask +25%, ask +60%, meter (+12% honest bonus and +1 star), or refuse. If you ask above their hidden `max`, they make a counter-offer; ask far above it and they leave.
-- At drop-off: −10% per crash (up to −50%), −25% for a missed stop, −20% if a hurrying passenger is late. Stars feed the rating; a higher rating brings more odd passengers.
+**Navigation**
+- `whereAmI` finds your edge; `findRoute` runs Dijkstra on the junction grid every 0.6 s. The yellow route shows on the minimap, a 3D arrow floats over the CNG and `navText()` says "↰ Bame ghuro / ↱ Dane ghuro / ↑ Soja / ↻ U-turn" with the distance.
+- Minimap: round, heading-up. M (or the 🗺 button) opens the big map: north-up, whole city.
 
-**Driver and CNG**
-- Energy drops while driving (slower with the seat upgrade). Under 25% the screen darkens and the CNG wanders. Tea costs ৳15 (+45 energy) or ৳30 (+80 energy).
-- Health (`hp`) drops on crashes and kerb scrapes. At 0 the day ends with a ৳200 tow.
-- Close call: passing a bus or truck at over 9 m/s with under 0.75 m side gap gives ৳10 and 0.75 s of slow motion.
+**Graphics**
+- Each block is built into a few merged meshes (`Acc`, `pushBox`, `pushTpl`, `pushQuadV`, `pushFlat`, `accMesh`): window-textured buildings, shutters, a Bengali shop-sign atlas, awnings, balconies, AC units, water tanks, billboards, mosques, trees, electric poles with sagging wires, street lamps.
+- Sky gradient shader, fog, day → evening → night. At night windows glow (`TEX_GLOW` emissive map), lamps light up and the CNG gets a headlight.
+- Graphics HIGH/LOW button on the start screen (`localStorage['cngrun.gfx']`): HIGH = shadows + antialias + more traffic. About 180–230 draw calls on HIGH.
 
-**Days and saving**
-- A day lasts 240 s of game time (08:00–20:00). It ends when the time is up and you have no passenger.
-- `endDay` adds fleet income (৳250–400 per owned CNG) and shows a summary. `openGarage` offers:
-  - repair: ৳3 per missing hp
-  - licence: ৳250 for +5 days
-  - fitness/tax token: ৳200 for +4 days
-  - upgrades (`UP`): engine, brakes, seat, horn
-  - paint: ৳150
-  - buy a CNG and hire a driver: ৳3500 + ৳2000 for each CNG you already own
-- Expired papers are fined ৳250 each at a checkpost.
-- The save is in `localStorage['cngrun.v1']` (`NEW_SAVE`).
+**Days, garage and saving** — the same as v1: a day is 420 s (08:00–20:00); `endDay`, `openGarage` (repair, licence ৳250/+5 days, fitness ৳200/+4 days, upgrades `UP`, paint, fleet ৳3500 + ৳2000 per CNG owned). Save: `localStorage['cngrun.v1']` (v1 saves still load).
 
-**Protection**
-- Same as CTG Rush: `HOME_OK`/`showNotHome` (home URL `/CTG-Rush/cng-run/`).
-- Hidden check inside `frame()`: the host is built from char codes, and on a foreign host the game stops after 1800 frames.
+**Protection** — the same as CTG Rush: `HOME_OK`/`showNotHome` (home URL `/CTG-Rush/cng-run/`) and the hidden char-code host check in `frame()` (stops after 1800 frames on a foreign host).
 
-**Testing**
-- In the browser console, a fast auto-driver simulation (the `sim` function used on 2026-12-14) can run several game days in a few seconds. It calls `updatePlayer`, `updateTraffic`, `collisions`, `closeCalls`, `manageChunks`, `warnings` and `features` with dt = 1/60, and clicks the first button of each dialog.
-- Results: 8 game days, no errors, nothing stuck, 13 trips, 6 checkposts, 5 tea stops.
+**Testing (2026-12-14, v2)**
+- Traffic only, 4 game minutes: no errors, no overlapping vehicles, 1351 junction turns, 2 deadlock breaks.
+- Scripted driving: forward, brake, reverse, left/right steering all work; the player cannot drive through blocks or medians.
+- Teleport tests: tea, police (expired papers), chandabaj dialogs open; driving through a checkpost fines ৳300; passing chandabaj throws a brick (−8 hp); pickup → route → drop-off pays correctly.
+- Autopilot that follows the GPS route: picks up a passenger, makes real turns and finishes the trip.
+- Phone view (375×812) checked; nav text moved so it does not cover the minimap.
 
 **Ideas not built yet** (from the owner's list)
 - zone permits / syndicate stand queue
 - in-game radio
 - off-road shortcuts and bamboo bridges
 - Eid / Pohela Boishakh / rain events
-- a real map of where you are
 
 ## 12. Change log (add a line for every change)
 
@@ -501,3 +488,4 @@ A small, original lane-driving game. You drive a CNG auto-rickshaw on an endless
   - To add a new official address (own domain, Cloudflare Pages…), update BOTH `HOME_HOST` in `ctg-rush/index.html` and the char codes in `render3d.js`.
 - 2026-12-14 (6th): **new game CNG Run** in `cng-run/` (see section 13) and a hub card in `games.js` (status `new`). The game covers six of the owner's ten ideas: bargaining and meter, odd passengers, police checkpost and papers, garage and fleet, tea and energy, and slow-motion close calls. Roads have 4 or 6 lanes a side. README has a short CNG Run line.
 - 2026-12-14 (7th): the hub loads `games.js?v=2`. Browsers had kept the old game list for up to 10 minutes, so the CNG Run card did not show. **Raise the `?v=` number in `/index.html` every time `games.js` changes.**
+- 2026-12-14 (8th): **CNG Run v2** — rebuilt as a city grid: free driving (reverse, turns), 7×7 roads with 49 junctions and signals, avenues 3+3 lanes with a median, side streets 2+2, rounded corners, junction-following traffic AI, chandabaj spots, police checkposts on avenues, GPS route + minimap + big map, night window glow, Graphics HIGH/LOW. New og.jpg. Hub `games.js` text updated and the hub now loads `games.js?v=3`.
