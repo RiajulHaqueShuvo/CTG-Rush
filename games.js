@@ -1,5 +1,5 @@
 // The list of games on the hub page (index.html).
-// To add a new game:
+// To add a new game (then raise the ?v= number on games.js in index.html so browsers load the new list):
 //   1. Make a folder next to "ctg-rush" (for example "rickshaw-race") with its own index.html.
 //   2. Add one entry below. "img" is a picture inside that folder (1200x630 looks best); leave it out to show the emoji.
 //   3. status: 'live' = playable, 'new' = playable with a NEW badge, 'soon' = shown greyed out, not clickable.
