@@ -6,9 +6,11 @@ Drive the Port City. Take jobs. Earn taka. Don't get caught.
 
 ## How to play
 
-**Play online:** https://riajulhaqueshuvo.github.io/CTG-Rush/ — works on PC and on phones (turn the phone sideways).
+**Play online:** https://riajulhaqueshuvo.github.io/CTG-Rush/ctg-rush/ — works on PC and on phones (turn the phone sideways).
 
-Or open `index.html` in Chrome (double-click it).
+The site's front page (https://riajulhaqueshuvo.github.io/CTG-Rush/) is the **game hub**: it lists every game. Each game lives in its own folder (CTG Rush is in `ctg-rush/`). To add a game, make a new folder with its own `index.html` and add one entry to `games.js`.
+
+Or open `ctg-rush/index.html` in Chrome (double-click it).
 
 On phones and tablets an on-screen joystick and buttons appear automatically. The yellow ✦ button changes to whatever you can do right now (talk, buy, race, fish…). Small buttons on the side: ⏸ pause, ⛶ full screen, 🎥 camera, 3D switch. Pinch with two fingers to zoom. The game pauses by itself when you leave the tab or lock the phone.
 

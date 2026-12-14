@@ -46,6 +46,8 @@ Last updated: 2026-12-12
 
 ## 4. Files
 
+Since 2026-12-14 the repo is a **game hub**. The root `index.html` is the hub page, which lists the games from `games.js`. Each game lives in its own folder; CTG Rush is in `ctg-rush/`. Paths in the table below are inside `ctg-rush/` unless they start with `/`.
+
 | File | Lines (approx.) | What is in it |
 |---|---|---|
 | `index.html` | 3,400 | Everything except 3D: map generation, roads graph, vehicles, traffic AI, police, missions, story, sound, HUD, 2D drawing, big map, settings, touch controls, save. It is one classic `<script>` with global variables. |
@@ -54,7 +56,9 @@ Last updated: 2026-12-12
 | `lib/three.min.js` | n/a | Three.js r149 |
 | `tex/` | n/a | Poly Haven textures and credits |
 | `ads/` | n/a | Billboard posters |
-| `tools/tests/` | n/a | Test scripts (see section 9) |
+| `/index.html` | n/a | The hub page: one card per game, built from `/games.js` |
+| `/games.js` | n/a | The game list: id, title, Bangla title, text, folder, picture, tags, status (`live` / `new` / `soon`) |
+| `/tools/tests/` | n/a | Test scripts (see section 9). They open `http://127.0.0.1:8765/ctg-rush/index.html`; start the server in the repo root. |
 | `README.md` | n/a | Player-facing readme with controls and features |
 | `PROJECT_HANDOVER.md` | n/a | This file |
 
@@ -411,3 +415,8 @@ perf timings are noisy; run each 2 times and compare with the pushed version on 
   - Tests: bridgebus all PASS; crash 0 through for car and CNG, 1 for the bus at 173,15 (near the army base, not a bridge); traffic2 avgSpeed 1.58, stuck 3; errload clean.
   - boatpass reports bridge 135 "blocked": the test boat drives straight south, but the river bends west there. A boat that follows the bend passes under at deck 63-65.
   - `shots.mjs` has a new `bside` view (side of the Kalurghat bridge).
+- 2026-12-14 (3rd): **game hub**. The site front page is now a hub that lists the games, and CTG Rush moved into the `ctg-rush/` folder (`git mv`, so history is kept).
+  - Hub: `/index.html` and `/games.js`. To add a game, make a folder with its own `index.html` and add one entry to `GAMES`. A `soon` entry shows greyed out.
+  - The game's start screen has a "← All games" link (`#hub-link`) back to `../`.
+  - The game's address is now https://riajulhaqueshuvo.github.io/CTG-Rush/ctg-rush/ (og:url and og:image updated). The old address opens the hub, which has a CTG Rush card.
+  - The test scripts and the reel tools point at `/ctg-rush/index.html`. `.claude/launch.json` still serves the repo root on 8765.

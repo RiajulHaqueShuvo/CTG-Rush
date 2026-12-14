@@ -1,6 +1,6 @@
 import {openChrome} from './cdp.mjs';import fs from 'node:fs';
 const [prof,tag,which]=process.argv.slice(2);
-const c=await openChrome('http://127.0.0.1:8765/index.html',{prof,w:1280,h:720,port:9353});
+const c=await openChrome('http://127.0.0.1:8765/ctg-rush/index.html',{prof,w:1280,h:720,port:9353});
 for(let k=0;k<120;k++){if(await c.ev(`!!(window.R3&&R3.ready&&!document.getElementById('play').disabled)`).catch(()=>false))break;await new Promise(r=>setTimeout(r,250));}
 await c.ev(`window._errs=[];window.addEventListener('error',e=>_errs.push(e.message+' '+(e.filename||'').split('/').pop()+':'+e.lineno));document.getElementById('play').click();`);await new Promise(r=>setTimeout(r,2000));
 await c.ev(`(()=>{weather.rain=0;weather.target=0;weather.next=1e9;R3.setGraphics('high');gameMin=600;

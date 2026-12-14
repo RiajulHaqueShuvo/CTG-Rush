@@ -1,6 +1,6 @@
 import {openChrome} from './cdp.mjs';
 const [prof]=process.argv.slice(2);
-const c=await openChrome('http://127.0.0.1:8765/index.html',{prof,w:900,h:600,port:9350});
+const c=await openChrome('http://127.0.0.1:8765/ctg-rush/index.html',{prof,w:900,h:600,port:9350});
 for(let k=0;k<120;k++){if(await c.ev(`!!(window.R3&&R3.ready&&!document.getElementById('play').disabled)`).catch(()=>false))break;await new Promise(r=>setTimeout(r,250));}
 await c.ev(`window._errs=[];window.addEventListener('error',e=>_errs.push(e.message));document.getElementById('play').click();`);await new Promise(r=>setTimeout(r,1500));
 console.log(await c.ev(`(()=>{use3D=false;const tr=()=>vehicles.filter(v=>v.ai==='traffic');let sp=0,n=0,off=0,samples=0,spin=0,overlap=0;const pos=new Map();

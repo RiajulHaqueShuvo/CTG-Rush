@@ -1,6 +1,6 @@
 import {openChrome} from './cdp.mjs';
 const [prof]=process.argv.slice(2);
-const c=await openChrome(process.env.URL||'http://127.0.0.1:8765/index.html',{prof,w:900,h:600,port:9351});
+const c=await openChrome(process.env.URL||'http://127.0.0.1:8765/ctg-rush/index.html',{prof,w:900,h:600,port:9351});
 for(let k=0;k<120;k++){if(await c.ev(`!!(window.R3&&R3.ready&&!document.getElementById('play').disabled)`).catch(()=>false))break;await new Promise(r=>setTimeout(r,250));}
 await c.ev(`document.getElementById('play').click();`);await new Promise(r=>setTimeout(r,1500));
 console.log(await c.ev(`(()=>{const all=new Set();for(const l of R3.obst.values())for(const b of l)all.add(b);const L=[...all];const res={};

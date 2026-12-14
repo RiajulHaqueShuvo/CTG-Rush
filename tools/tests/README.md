@@ -4,7 +4,7 @@ These scripts open the game in headless Google Chrome, run JavaScript inside it 
 
 ## Before you run them
 
-1. Start a local web server in the `ctg-rush` folder on port 8765:
+1. Start a local web server in the repo folder on port 8765 (the game is at `/ctg-rush/index.html`):
    `python -m http.server 8765`
    In the Claude desktop app, use the preview named "ctg-rush" in `.claude/launch.json`.
 2. Every script takes a **profile folder** as its first argument. This is a throw-away Chrome profile, so delete it before each run (`rm -rf prof*`).

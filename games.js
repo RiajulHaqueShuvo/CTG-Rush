@@ -1,0 +1,28 @@
+// The list of games on the hub page (index.html).
+// To add a new game:
+//   1. Make a folder next to "ctg-rush" (for example "rickshaw-race") with its own index.html.
+//   2. Add one entry below. "img" is a picture inside that folder (1200x630 looks best); leave it out to show the emoji.
+//   3. status: 'live' = playable, 'new' = playable with a NEW badge, 'soon' = shown greyed out, not clickable.
+window.GAMES = [
+  {
+    id: 'ctg-rush',
+    title: 'CTG Rush',
+    bn: 'সিটিজি রাশ',
+    desc: 'Open-world 3D city game set in Chattogram. Drive cars, buses, boats and planes, take jobs, earn taka.',
+    path: 'ctg-rush/',
+    img: 'ctg-rush/og.jpg',
+    emoji: '🚗',
+    tags: ['3D', 'Open world', 'Driving'],
+    status: 'live',
+  },
+  {
+    id: 'next-game',
+    title: 'Next game',
+    bn: 'নতুন গেম আসছে',
+    desc: 'A new small game is being made. Check back soon!',
+    path: '',
+    emoji: '🎮',
+    tags: ['Coming soon'],
+    status: 'soon',
+  },
+];
