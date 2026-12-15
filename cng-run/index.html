@@ -72,6 +72,7 @@
   <div><button class="btn big" id="b-play" disabled>LOADING…</button>
   <button class="btn alt big" id="b-garage" style="display:none">🔧 Garage</button></div>
   <div><button class="btn alt big" id="b-gfx" style="font-size:14px;padding:8px 22px">Graphics: HIGH</button>
+  <button class="btn alt big" id="b-meme" style="font-size:14px;padding:8px 22px">🔊 Meme sound: ON</button>
   <button class="btn alt big" id="b-reset" style="display:none;font-size:14px;padding:8px 22px">Start over (erase save)</button></div>
   <div class="keys">
     <b>↑ W</b> gas · <b>↓ S</b> brake, then reverse · <b>← → A D</b> steer · <b>Space</b> brake · <b>H</b> horn · <b>N</b> radio · <b>M</b> big map · <b>C</b> camera · <b>R</b> back on road · <b>P</b> pause<br>
@@ -878,12 +879,12 @@ function clearFx(){while(FX.length)fxDrop(FX.length-1);WRECK.length=0;}
 // a broken vehicle lies on its side for some seconds; the other drivers stop for it or go round it
 function leaveWreck(mk,o){const g=mk({c:o.mesh.userData.c,empty:1});mergeGroup(g,true);g.rotation.order='YXZ';g.position.set(o.x,o.y+o.w*0.35,o.z);g.rotation.set(0.12,Math.atan2(-o.fx,-o.fz)+(R()-0.5)*1.2,(R()<0.5?-1:1)*1.35);g.scale.set(0.8,0.75,0.95);fxAdd(g,{body:1,life:9});WRECK.push({x:o.x,z:o.z,y:o.y,r:1,t:8});}
 // 1) rickshaw, van, cycle, motorcycle
-function smash(o,rel){const nm=VT[o.type].n,c=o.mesh.userData.c||'#777777',k=Math.min(8,2+rel*0.6),vx=PL.fx*k,vz=PL.fz*k;o.dead=1;o.mesh.visible=false;leaveWreck(VT[o.type].f,o);
+function smash(o,rel){meme('faaah');const nm=VT[o.type].n,c=o.mesh.userData.c||'#777777',k=Math.min(8,2+rel*0.6),vx=PL.fx*k,vz=PL.fz*k;o.dead=1;o.mesh.visible=false;leaveWreck(VT[o.type].f,o);
   bits(o.x,o.y+0.7,o.z,12,[c,c,'#333333','#cfd2d4','#6d4c41'],3.2,4.5,{gy:o.y,vx:vx*0.5,vz:vz*0.5});thrown(pick(SHIRTS),o.x,o.y+0.5,o.z,vx*0.9+R()-0.5,3.2,vz*0.9+R()-0.5,o.y);if(o.mesh.userData.pax)thrown(pick(SHIRTS),o.x-o.fx*0.6,o.y+0.5,o.z-o.fz*0.6,vx*0.6+o.fz*1.6,2.6,vz*0.6-o.fx*1.6,o.y);
   for(let q=0;q<5;q++)puff(o.x+R()-0.5,o.y+0.4,o.z+R()-0.5,'#b9ad98',0.3,1.2,0.8,{a:0.5});day.smash=(day.smash||0)+1;hurt(Math.min(9,2+rel*0.6),'💥 '+nm+' bhenge gelo! Manush pore geche!');}
 // 2) bus, BRTC, truck
 let blastT=0,blastBy='',wreckG=null;
-function blast(o){state='blast';blastT=3.4;blastBy=VT[o.type].n;hp=0;day.crash++;day.blast=(day.blast||0)+1;shake=1;hitCd=2;o.crashT=6;o.v=0;const x=PL.x,y=PL.y,z=PL.z;sfx('boom');
+function blast(o){state='blast';blastT=3.4;blastBy=VT[o.type].n;hp=0;day.crash++;day.blast=(day.blast||0)+1;shake=1;hitCd=2;o.crashT=6;o.v=0;const x=PL.x,y=PL.y,z=PL.z;sfx('boom');meme('chicken');
   for(let k=0;k<16;k++)puff(x+(R()-0.5)*1.6,y+0.8+R(),z+(R()-0.5)*1.6,pick(['#fff3b0','#ffb300','#ff6d00','#f4511e']),0.5,2.2+R()*2,0.55+R()*0.5,{a:0.95,vx:(R()-0.5)*7,vz:(R()-0.5)*7,vy:1+R()*5});
   for(let k=0;k<12;k++)puff(x+(R()-0.5)*2,y+1.2,z+(R()-0.5)*2,pick(['#3a3a3a','#555555','#262626']),0.8,3.4+R()*2,1.8+R()*1.4,{a:0.7,vx:(R()-0.5)*3,vz:(R()-0.5)*3,vy:2+R()*2.5});
   bits(x,y+0.9,z,26,[PAINTS[save.paint][1],'#161616','#f2c230','#333333'],7,8,{gy:y,s:0.34,life:7});thrown('#c9d3dc',x,y+0.8,z,-PL.fx*3+PL.fz*2.5,5.5,-PL.fz*3-PL.fx*2.5,y);if(trip)thrown(trip.shirt||'#ff7043',x,y+0.8,z,-PL.fx*4.5+PL.fz*1.4,4.8,-PL.fz*4.5-PL.fx*1.4,y);
@@ -898,10 +899,10 @@ function openBlast(){const had=trip;if(trip){if(trip.mark)scene.remove(trip.mark
 function endBlast(){if(wreckG){scene.remove(wreckG);disposeGroup(wreckG);wreckG=null;}clearFx();if(PL.mesh)PL.mesh.visible=true;}
 // 3) same size
 function bump(o,rel){const x=(PL.x+o.x)/2,z=(PL.z+o.z)/2;bits(x,PL.y+0.8,z,6+rel|0,['#dfe9ee','#b5cbd6',o.mesh.userData.c||'#999999','#333333'],2.6,3,{gy:PL.y,s:0.12,life:4});for(let k=0;k<3;k++)puff(x,PL.y+0.8,z,'#d9d9d9',0.2,0.9,0.6,{a:0.5});o.crashT=1.2+rel*0.18;o.v=0;
-  hurt(Math.min(32,rel*2.4),'💥 '+(VT[o.type].n||'Gari')+'-er sathe dhakka! CNG damage');}
+  hurt(Math.min(32,rel*2.4),'💥 '+(VT[o.type].n||'Gari')+'-er sathe dhakka! CNG damage');if(rel>4)meme('faaah');}
 function hitCar(o,rel){const t=VT[o.type];if(o.dead)return;if(o.hunt)return huntHit(o,rel);if(o.vip){bump(o,rel);if(state==='drive')startHeat('vip');return;}if(t.light){smash(o,rel);startMob(o.x,o.z);}else if(o.big){if(rel>=4.5)blast(o);else hurt(Math.min(25,rel*3),'💥 '+t.n+'-e ghosha lagse!');}else{bump(o,rel);if(t.soft)startMob(o.x,o.z);}}
 // a person who was crossing the road
-function knock(p){const s=Math.sign(PL.v)||1,k=Math.min(6,1.5+Math.abs(PL.v)*0.45)*s;p.f={t:0,y:0.5,vy:3,vx:PL.fx*k,vz:PL.fz*k,a:Math.atan2(-PL.fx*s,-PL.fz*s)};day.hit=(day.hit||0)+1;PL.v*=0.55;hurt(5,'🚶 Manush-er gaye lagse! Pore geche!');startMob(PL.x,PL.z);}
+function knock(p){const s=Math.sign(PL.v)||1,k=Math.min(6,1.5+Math.abs(PL.v)*0.45)*s;p.f={t:0,y:0.5,vy:3,vx:PL.fx*k,vz:PL.fz*k,a:Math.atan2(-PL.fx*s,-PL.fz*s)};day.hit=(day.hit||0)+1;PL.v*=0.55;hurt(5,'🚶 Manush-er gaye lagse! Pore geche!');meme('ahh');startMob(PL.x,PL.z);}
 let smokeT=0;function damageLook(dt){const u=PL.mesh.userData;if(u.d1){u.d1.visible=hp<72;u.d2.visible=hp<42;}smokeT-=dt;if(hp<42&&smokeT<=0){smokeT=hp<20?0.12:0.28;puff(PL.x+PL.fx*1.1,PL.y+1.1,PL.z+PL.fz*1.1,hp<20?'#3a3a3a':'#9a9a9a',0.18,0.9,1.1,{a:0.5,vx:PL.fx*PL.v*0.5,vz:PL.fz*PL.v*0.5,vy:1.6});}}
 
 function closeCalls(){if(PL.v<9)return;for(const o of AG){if(!o.big||Math.abs(o.y-PL.y)>2.5)continue;const rx=o.x-PL.x,rz=o.z-PL.z,al=rx*PL.fx+rz*PL.fz,lat=Math.abs(rx*PL.fz-rz*PL.fx)-(PL.w+o.w)/2;
@@ -1030,7 +1031,7 @@ let state='title',trip=null,day=null,slowT=0,toastT=0,horn=0,camMode=0,bigMap=fa
 const isTouch='ontouchstart' in window||navigator.maxTouchPoints>0;
 function putPlayer(e,s,m){const [x,z]=lanePos(e,s,laneOff(e,m,s)),f=frameAt(e,s);PL.x=x;PL.z=z;PL.h=Math.atan2(-f[2],-f[3]);PL.fx=f[2];PL.fz=f[3];PL.v=0;PL.steer=0;PL.fly=e.fly&&yAt(e,s)>0.06?e.g:null;PL.y=PL.fly?yAt(e,s):0;PL.side=e.rv?-1:1;camP.set(0,0,0);}
 function startPos(){const e=EMAP[node('gec').id+'>'+node('wasa').id];putPlayer(e,e.s0+40,e.n-1);}
-function startDay(){endBlast();clearTrouble();mobCd=0;EVT=dayEvent(save.day);rain.visible=!!EVT.rain;for(const o of AG){scene.remove(o.mesh);disposeGroup(o.mesh);}AG=[];for(const f of[...STOPS])clearStop(f);if(trip&&trip.mark)scene.remove(trip.mark);trip=null;route=null;
+function startDay(){meme('kemonaso');endBlast();clearTrouble();mobCd=0;EVT=dayEvent(save.day);rain.visible=!!EVT.rain;for(const o of AG){scene.remove(o.mesh);disposeGroup(o.mesh);}AG=[];for(const f of[...STOPS])clearStop(f);if(trip&&trip.mark)scene.remove(trip.mark);trip=null;route=null;
   startPos();
   energy=100;hp=save.hp;slowT=0;simT=0;warned={};for(const f of FEATS){f.done=false;f.pal=undefined;f.braked=false;f.cool=0;f.queue=0;if(f.zone)f.zone.visible=f.type!=='chanda';if(f.man){f.man.visible=true;f.man.position.set(f.fx,0.2,f.fz);}}
   day={n:save.day,t:0,money:0,fares:0,tips:0,fines:0,tea:0,close:0,trips:0,crash:0,chanda:0,caught:0,repair:0};chase=null;setPaint();
@@ -1052,7 +1053,7 @@ function openOffer(f){const p=f.pas,dst=pickDest();if(!dst){clearStop(f);return;
     if(ask<=p.max*1.25){const c=p.max;$('mbox').innerHTML=`<h2>💬 Dor-dam</h2><div class="who"><div class="em">${p.em}</div><div class="quote">"Eto na bhai! ৳${c} dibo, shesh kotha."</div></div>
       <button class="btn good" data-a="c">✅ ৳${c}-e jabo</button><button class="btn bad" data-a="x">❌ Na</button>`;$('mbox').onclick=e2=>{const b=e2.target.dataset.a;if(b==='c')board(f,dst,c,'deal');else if(b==='x'){clearStop(f);closeModal();}};return;}
     clearStop(f);oneButton(`<h2>😤 Passenger chole gelo</h2><div class="quote">"Dakati naki? Onno CNG nibo!"</div>`);};}
-function board(f,dst,fare,how,msg){const p=f.pas;clearStop(f);if(!p.prem&&!save.card&&nearStand()){day.money-=50;day.chanda+=50;setTimeout(()=>toast('🧑‍💼 Line-man: "Stand-er kache card chara passenger?! ৳50 de!"','#ff9e80',2.4),1500);}trip=Object.assign({},p,{fare,how,crash:0,t:0,ytc:0,de:dst.de,ds:dst.ds,limit:p.hurry?Math.round(p.dist/(UP.eng.val[save.eng]*0.5))+20:0});
+function board(f,dst,fare,how,msg){meme('chalo');const p=f.pas;clearStop(f);if(!p.prem&&!save.card&&nearStand()){day.money-=50;day.chanda+=50;setTimeout(()=>toast('🧑‍💼 Line-man: "Stand-er kache card chara passenger?! ৳50 de!"','#ff9e80',2.4),1500);}trip=Object.assign({},p,{fare,how,crash:0,t:0,ytc:0,de:dst.de,ds:dst.ds,limit:p.hurry?Math.round(p.dist/(UP.eng.val[save.eng]*0.5))+20:0});
   placeDest(trip);paxDummy.visible=true;routeT=0;closeModal();sfx('coin');toast(msg||(how==='meter'?'🧾 Meter chalu!':'🤝 Deal! ৳'+fare),'#7dff9b',1.4);}
 function dropOff(){const t=trip;let fare=t.fare;const lines=[],crashCut=Math.min(0.5,t.crash*0.1);if(crashCut)lines.push(['Crashes ('+t.crash+')','-'+Math.round(crashCut*100)+'%']);
   let stars=5-Math.min(3,t.crash);const late=t.limit&&t.t>t.limit;if(late){stars--;lines.push(['Late','-20%']);}fare=Math.max(0,Math.round(fare*(1-crashCut-(late?0.2:0))));let tip=0;
@@ -1096,7 +1097,7 @@ function openPolice(f){f.done=true;f.zone.visible=false;const exp=[];if(save.day
     if(a==='fine'){day.fines+=fine;day.money-=fine;save.rateSum+=5;save.rateN++;oneButton(`<h2>🧾 Fine dilen</h2><div class="quote">"Receipt rakhen. Garage-e giye kagoj renew koren."</div><div class="row"><span>Fine</span><b>-৳${fine}</b></div>`);}
     else{day.fines+=100;day.money-=100;if(R()<0.3){day.fines+=600;day.money-=600;oneButton(`<h2>📸 Dhora porlen!</h2><div class="quote">TV reporter-er camera shob record korse! Anti-corruption team ৳600 fine korlo.</div><div class="row"><span>Ghush + fine</span><b>-৳700</b></div>`);}
       else oneButton(`<h2>🤫 Chere dilo...</h2><div class="quote">"Jan jan." (Kagoj kintu ekhono expired — porer checkpost-e abar dhorbe.)</div>`);}};}
-function openChanda(f){f.done=true;const d=(t,amt)=>{day.chanda+=amt;day.money-=amt;oneButton(t+'<div class="quote">🏍 Taka niye o bike-e uthe palacche! <b>Pichu nao, dhakka diye felo</b> — ওর পুরো টাকার ব্যাগ তোমার।</div>',()=>startChase(f,amt));};
+function openChanda(f){f.done=true;meme('salam');const d=(t,amt)=>{day.chanda+=amt;day.money-=amt;oneButton(t+'<div class="quote">🏍 Taka niye o bike-e uthe palacche! <b>Pichu nao, dhakka diye felo</b> — ওর পুরো টাকার ব্যাগ তোমার।</div>',()=>startChase(f,amt));};
   modal(`<h2>😠 Chandabaj!</h2><div class="who"><div class="em">😡</div><div class="quote">"Ei CNG! Line-er chanda ৳60 de, nahole ei rastay cholbi na!"</div></div>
    <button class="btn" data-a="pay">💸 ৳60 diye dei</button><button class="btn alt" data-a="bar">💬 "Bhai, aaj kamai nai, ৳30 nen"</button>
    <button class="btn bad" data-a="no">✋ "Dibo na!"</button><button class="btn good" data-a="999">📞 999-e call dibo</button>`);
@@ -1145,22 +1146,22 @@ const POLICE_FINE=500;
 function startHeat(why){if(heat){heat.t=Math.max(heat.t,why==='vip'?45:60);return;}if(gang)endGang();if(mob)endMob();if(chase){toRoadBike(chase);chase=null;}heat={t:why==='vip'?45:60,why,grab:0};
   if(why==='vip'){for(const o of AG)if(o.vip&&o.type==='police')setHunt(o,'police');if(vip){vip.lead=AG.find(o=>o.vip===vip)||null;if(!vip.lead)vip=null;}if(nearHunt('police')[0]>200)spawnHunter('police','police',35);}
   else{spawnHunter('police','police',34);spawnHunter('police','police',52);}
-  toast(why==='vip'?'🚨 VIP-r garite dhakka! Police tara korche — palao!':'🚨 Checkpost-e thamen nai! Police tara korche!','#8fb3ff',2.8);sfx('whistle');sfx('siren');}
+  toast(why==='vip'?'🚨 VIP-r garite dhakka! Police tara korche — palao!':'🚨 Checkpost-e thamen nai! Police tara korche!','#8fb3ff',2.8);sfx('whistle');sfx('siren');meme('arebaap');}
 function toRoadBike(o){o.flee=null;o.ghost=0;for(const c of[...o.mesh.children])if(c.isSprite)o.mesh.remove(c);}
 function endHeat(){heat=null;for(const o of[...AG])if(o.hunt==='police')toRoad(o);}
 function heatTick(dt){if(!heat)return;heat.t-=dt;const [d]=nearHunt('police');heat.age=(heat.age||0)+dt;if(heat.age>3&&d<7&&Math.abs(PL.v)<3.2)heat.grab+=dt;else heat.grab=Math.max(0,heat.grab-dt*1.2);
   if(heat.grab>3){const w=heat.why;endHeat();day.fines+=POLICE_FINE;day.money-=POLICE_FINE;sfx('whistle');oneButton(`<h2>🚓 Police dhore fello!</h2><div class="who"><div class="em">👮</div><div class="quote">${w==='vip'?'"VIP-r garite dhakka diye palan? Gari namen!"':'"Checkpost-e thamen nai keno? Palay jabe kothay!"'}</div></div><div class="row"><span>Jorimana</span><b style="color:#ff8f8f">-৳${POLICE_FINE}</b></div>`);return;}
-  if(heat.t<=0){endHeat();day.escape=(day.escape||0)+1;toast('😎 Police-ke faki dilen! Case cancel!','#7dff9b',2.8);sfx('cash');}}
+  if(heat.t<=0){endHeat();day.escape=(day.escape||0)+1;toast('😎 Police-ke faki dilen! Case cancel!','#7dff9b',2.8);sfx('cash');meme('catlaugh');}}
 // ---- angry crowd after an accident with a small vehicle or a person ----
 let mobCd=0;
 function startMob(x,z){if(state!=='drive'||mobCd>0||heat||chase||gang)return;if(mob){mob.t=Math.max(mob.t,14);return;}mob={t:24,men:[],grab:0,beat:0,hit:0,far:0};
   if(!PL.fly)for(let k=0;k<(HIGH?7:5);k++){const g=new THREE.Group(),p=person(pick(SHIRTS));g.add(p);box(0.06,0.95,0.06,'#6d4c41',0.34,1.75,-0.12,g).rotation.x=-0.35;mergeGroup(g,true);const a=R()*6.28,r=5+R()*6;g.position.set(x+Math.cos(a)*r,0,z+Math.sin(a)*r);scene.add(g);mob.men.push({m:g,x:g.position.x,z:g.position.z,v:5+R()*1.8,ph:R()*6,ti:trail0+TRAIL.length-1,a:k/(HIGH?7:5)*6.28});}
-  spawnHunter('bike','mob',38);toast('😡 Public khepe geche! Taratari palao!','#ff9e80',2.6);sfx('crowd');}
+  spawnHunter('bike','mob',38);toast('😡 Public khepe geche! Taratari palao!','#ff9e80',2.6);sfx('crowd');setTimeout(()=>{if(mob&&state==='drive')meme('moron');},1700);}
 function endMob(){if(!mob)return;for(const p of mob.men){scene.remove(p.m);disposeGroup(p.m);}for(const o of[...AG])if(o.hunt==='mob')toRoad(o);mob=null;mobCd=14;}
 function mobTick(dt){mobCd-=dt;if(!mob)return;const M=mob;let near=1e9;M.wait=(M.wait===undefined?1.6:M.wait)-dt;for(const p of M.men){p.ph+=dt*11;const d=Math.hypot(PL.x-p.x,PL.z-p.z);let tx=PL.x+Math.cos(p.a)*1.9,tz=PL.z+Math.sin(p.a)*1.9;if(d>18&&TRAIL.length){p.ti=clamp(p.ti,trail0,trail0+TRAIL.length-1);while(p.ti<trail0+TRAIL.length-1&&Math.hypot(TRAIL[p.ti-trail0].x-p.x,TRAIL[p.ti-trail0].z-p.z)<4)p.ti++;tx=TRAIL[p.ti-trail0].x;tz=TRAIL[p.ti-trail0].z;}
     const hx=tx-p.x,hz=tz-p.z,l=Math.hypot(hx,hz);if(l>0.25&&M.wait<0){const q=Math.min(l,p.v*dt);p.x+=hx/l*q;p.z+=hz/l*q;}near=Math.min(near,d);p.m.position.set(p.x,Math.abs(Math.sin(p.ph))*0.12,p.z);p.m.rotation.set(M.beat>0?Math.sin(p.ph)*0.35:0.1,Math.atan2(-(PL.x-p.x),-(PL.z-p.z)),Math.sin(p.ph)*0.08);}
   const bd=nearHunt('mob')[0],dm=Math.min(near,bd);
-  if(M.beat>0){PL.v=0;M.beat-=dt;M.hit-=dt;if(M.hit<=0){M.hit=0.38;const a=R()*6.28;hp=Math.max(12,hp-9);sfx('crash',0.6);shake=0.5;bits(PL.x+Math.cos(a)*0.8,PL.y+1,PL.z+Math.sin(a)*0.8,5,['#dfe9ee',PAINTS[save.paint][1],'#222222'],2.4,3.4,{gy:PL.y,s:0.13,life:4});}
+  if(M.beat>0){PL.v=0;M.beat-=dt;M.hit-=dt;if(M.hit<=0){M.hit=0.38;const a=R()*6.28;hp=Math.max(12,hp-9);sfx('crash',0.6);meme('slap');shake=0.5;bits(PL.x+Math.cos(a)*0.8,PL.y+1,PL.z+Math.sin(a)*0.8,5,['#dfe9ee',PAINTS[save.paint][1],'#222222'],2.4,3.4,{gy:PL.y,s:0.13,life:4});}
     if(M.beat<=0){const had=trip;if(trip)trip.crash+=2;endMob();oneButton(`<h2>👊 Public-er pitai!</h2><div class="who"><div class="em">😡🔨</div><div class="quote">"Dekhe chalaite paros na?!" Lokjon CNG bhenge dilo${had?', passenger-o bhoy peye geche':''}.</div></div><div class="row"><span>CNG health</span><b style="color:#ff8f8f">${Math.round(hp)}%</b></div><div class="quote">🔧 Map-e mistri khuje CNG thik korun.</div>`);}
     return;}
   if(dm<3.8&&Math.abs(PL.v)<4)M.grab+=dt;else M.grab=Math.max(0,M.grab-dt);if(M.grab>1.8){M.beat=2.4;M.hit=0;day.beaten=(day.beaten||0)+1;toast('👊 Public dhore fello!','#ff8f8f',2);sfx('crowd');return;}
@@ -1220,18 +1221,18 @@ let chase=null;
 function chandaBikeModel(){const g=new THREE.Group();box(0.32,0.5,1.75,'#111111',0,0.75,0,g);wheel(0,-0.72,0.32,g);wheel(0,0.72,0.32,g);
   const p=person('#212121');p.scale.setScalar(0.88);p.position.set(0,0.35,0.1);box(0.4,0.1,0.4,'#d50000',0,1.68,0,p);g.add(p);box(0.45,0.4,0.35,'#8d6e63',0,1.45,0.55,g);
   const sp2=new THREE.Sprite(icon('💰','#d50000'));sp2.scale.set(1.3,1.3,1);sp2.position.set(0,3.0,0);sp2.renderOrder=5;g.add(sp2);return g;}
-function startChase(f,paid){if(f.bike&&AG.includes(f.bike))removeAgent(f.bike);const e=f.re,m=e.n-1,o={type:'bike',w:0.75,l:1.9,soft:1,e,s:Math.min(f.s+6,e.s1-2),m,off:laneOff(e,m),v:3,vt:12.3,mode:'e',stuck:0,ghost:1e9,honk:0,pa:0,x:0,y:0,z:0,fx:0,fz:1,
+function startChase(f,paid){meme('pothombar');if(f.bike&&AG.includes(f.bike))removeAgent(f.bike);const e=f.re,m=e.n-1,o={type:'bike',w:0.75,l:1.9,soft:1,e,s:Math.min(f.s+6,e.s1-2),m,off:laneOff(e,m),v:3,vt:12.3,mode:'e',stuck:0,ghost:1e9,honk:0,pa:0,x:0,y:0,z:0,fx:0,fz:1,
     flee:{money:paid+Math.round((260+R()*460)/10)*10,t:0}};
   o.mesh=chandaBikeModel();shadowUnder(o.mesh,o.w,o.l);mergeGroup(o.mesh,true);scene.add(o.mesh);const [x,z]=lanePos(e,o.s,o.off),fr=frameAt(e,o.s);setPose(o,x,z,fr[2],fr[3]);chooseNext(o);AG.push(o);chase=o;f.man.visible=false;
   toast('🏍💰 Chandabaj palacche! Dhakka diye dhoro!','#ff9e80',2.2);sfx('whistle');}
 function removeAgent(o){scene.remove(o.mesh);disposeGroup(o.mesh);const i=AG.indexOf(o);if(i>=0)AG.splice(i,1);}
 function chaseTick(dt){if(!chase)return;const o=chase;o.flee.t+=dt;const d=Math.hypot(o.x-PL.x,o.z-PL.z);
   if(d>170||o.flee.t>75){chase=null;removeAgent(o);toast('😤 Chandabaj paliye gelo...','#ffb3b3',2);}}
-function catchChanda(o){const m=o.flee.money;o.flee=null;chase=null;o.ghost=0;o.v=0;o.fall=6;o.mesh.rotation.z=1.3;o.mesh.position.y=0.3;
+function catchChanda(o){meme('catlaugh');const m=o.flee.money;o.flee=null;chase=null;o.ghost=0;o.v=0;o.fall=6;o.mesh.rotation.z=1.3;o.mesh.position.y=0.3;
   for(const c of[...o.mesh.children])if(c.isSprite)o.mesh.remove(c);day.money+=m;day.caught+=m;save.rateSum+=5;save.rateN++;shake=0.8;sfx('crash',0.8);sfx('cash');
   oneButton(`<h2>💥 Chandabaj-ke dhore fellen!</h2><div class="who"><div class="em">🏍️💨</div><div class="quote">Bike ulte pore gelo! Chandabaj taka-r bag fele dourie palalo.</div></div>
    <div class="row"><span>Chandabaj-er bag theke</span><b style="color:#7dff9b">+৳${m}</b></div><div class="quote">Rastar lokjon hat tali dicche: "Sabash CNG mama!" (+1 ⭐)</div>`);}
-function endDay(why){if(state==='summary')return;clearTrouble();$('hud').style.display='none';$('touch').style.display='none';let fleet=0;for(let k=0;k<save.fleet;k++)fleet+=250+Math.floor(R()*150);let repair=0;
+function endDay(why){if(state==='summary')return;meme('hisab');clearTrouble();$('hud').style.display='none';$('touch').style.display='none';let fleet=0;for(let k=0;k<save.fleet;k++)fleet+=250+Math.floor(R()*150);let repair=0;
   if(why==='broken'){repair=200;hp=40;}if(why==='blast'){repair=BLAST_COST;hp=50;}const net=day.money+fleet-repair;save.savings+=net;save.hp=Math.max(10,Math.round(hp));if(net>save.best)save.best=net;const dayN=save.day;save.day++;store();
   if(trip&&trip.mark)scene.remove(trip.mark);trip=null;route=null;if(paxDummy)paxDummy.visible=false;
   modal(`<h2>${why==='blast'?'💥 CNG blast — shift shesh':why==='broken'?'🔧 CNG bose gelo!':'🌇 Shift shesh — Day '+dayN}</h2>${why==='broken'?'<div class="quote">"Engine gorom, aar cholbe na. Garage-e tene nite hobe (৳200)."</div>':''}
@@ -1291,8 +1292,17 @@ let hudT=0;function hud(dt){hudT-=dt;if(hudT>0)return;hudT=0.1;
   if(heat)nv.textContent='🚓 Police tara korche — palao! ⏱ '+Math.ceil(heat.t)+'s · '+Math.round(nearHunt('police')[0])+' m';else if(mob)nv.textContent=mob.beat>0?'👊 Public pitacche!':'😡 Public tara korche — palao! ⏱ '+Math.ceil(mob.t)+'s';else if(gang)nv.textContent='🏍 Chandabaj-er bike pichu niche!';
   if(chase)nv.textContent='🏍💰 Chandabaj-er bag ৳'+chase.flee.money+' — dhakka diye dhoro! '+Math.max(0,Math.ceil(75-chase.flee.t))+'s · '+Math.round(Math.hypot(chase.x-PL.x,chase.z-PL.z))+' m';
   $('sleepy').style.opacity=energy<25?(1-energy/25)*0.85*(0.75+0.25*Math.sin(simT*2)):0;drawMini();}
+// meme clips: one voice at a time; a more important one replaces the one that plays. [importance, quiet seconds before it may play again, volume]
+const MEME={salam:[3,0,1],pothombar:[3,60,0.9],moron:[2,45,1],chalo:[2,0,0.9],kemonaso:[1,0,0.9],hisab:[3,0,1],arebaap:[3,0,1],catlaugh:[3,0,0.9],chicken:[4,0,0.9],faaah:[2,12,0.9],ahh:[2,8,0.8],slap:[0,0,0.8]};
+const MM={on:localStorage.getItem('cngrun.meme')!=='off',buf:{},last:{},cur:null,prio:0,want:null,loading:false};
+function memeLoad(){if(MM.loading||!MM.on||!AC)return;MM.loading=true;for(const k in MEME)fetch('snd/'+k+'.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer();}).then(b=>AC.decodeAudioData(b,d=>{MM.buf[k]=d;if(MM.want&&MM.want[0]===k&&performance.now()<MM.want[1]){MM.want=null;meme(k);}},()=>{})).catch(()=>{});}
+function memeStop(){MM.want=null;if(MM.cur){try{MM.cur.stop();}catch(e){}MM.cur=null;}}
+function meme(k){if(!MM.on||!AC)return false;const [pr,quiet,vol]=MEME[k],now=performance.now();if(!MM.buf[k]){if(pr)MM.want=[k,now+3000];return false;}if(quiet&&now-(MM.last[k]||-1e9)<quiet*1000)return false;if(pr&&MM.cur&&MM.prio>pr)return false;MM.last[k]=now;
+  const s=AC.createBufferSource(),g=AC.createGain();s.buffer=MM.buf[k];g.gain.value=vol;s.connect(g);g.connect(AC.destination);if(pr){memeStop();MM.cur=s;MM.prio=pr;s.onended=()=>{if(MM.cur===s)MM.cur=null;};}s.start();return true;}
+function memeLabel(){return '🔊 Meme sound: '+(MM.on?'ON':'OFF');}
+function memeToggle(){MM.on=!MM.on;localStorage.setItem('cngrun.meme',MM.on?'on':'off');if(MM.on)memeLoad();else memeStop();$('b-meme').textContent=memeLabel();}
 let AC=null,eng=null;function audio(){if(AC)return;try{AC=new(window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),f=AC.createBiquadFilter(),g=AC.createGain();
-  o.type='sawtooth';o.frequency.value=60;f.type='lowpass';f.frequency.value=380;g.gain.value=0;o.connect(f);f.connect(g);g.connect(AC.destination);o.start();eng={o,g};}catch(e){}}
+  o.type='sawtooth';o.frequency.value=60;f.type='lowpass';f.frequency.value=380;g.gain.value=0;o.connect(f);f.connect(g);g.connect(AC.destination);o.start();eng={o,g};memeLoad();}catch(e){}}
 function sfx(k,v=1){if(!AC)return;const t=AC.currentTime,g=AC.createGain();g.connect(AC.destination);
   if(k==='creak'){const o=AC.createOscillator();o.type='sawtooth';o.frequency.setValueAtTime(140,t);o.frequency.linearRampToValueAtTime(90,t+0.5);const f=AC.createBiquadFilter();f.type='bandpass';f.frequency.value=600;o.connect(f);f.connect(g);o.start(t);o.stop(t+0.55);g.gain.setValueAtTime(0.05,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.55);return;}
   if(k==='siren'){const o=AC.createOscillator();o.type='square';o.frequency.setValueAtTime(700,t);o.frequency.linearRampToValueAtTime(1050,t+0.45);o.frequency.linearRampToValueAtTime(700,t+0.9);o.connect(g);o.start(t);o.stop(t+0.9);g.gain.setValueAtTime(0.025*v,t);g.gain.linearRampToValueAtTime(0.0001,t+0.9);return;}
@@ -1343,12 +1353,13 @@ function radioTick(){if(!AC||!radio||state!=='drive'){rNext=0;return;}const st=R
 function cycleRadio(){audio();radio=(radio+1)%RADIO.length;rTalk=simT+1.5;toast(radio?RADIO[radio].n:'📻 Radio off','#9be7ff',1.6);}
 function toggleMap(){bigMap=!bigMap;const c=$('mini');c.classList.toggle('big',bigMap);const q=(MX1-MX0)/(MZ1-MZ0);c.height=bigMap?1500:360;c.width=bigMap?Math.round(1500*q):360;const h=Math.min(innerHeight*0.88,innerWidth*0.94/q);c.style.width=bigMap?h*q+'px':'';c.style.height=bigMap?h+'px':'';$('toast').style.visibility=bigMap?'hidden':'';$('touch').classList.toggle('mapon',bigMap);hudT=0;}
 function honk(){if(horn>0)return;horn=0.5;sfx('horn');const ch=UP.horn.val[save.horn];for(const o of AG){const rx=o.x-PL.x,rz=o.z-PL.z,al=rx*PL.fx+rz*PL.fz,lt=Math.abs(rx*PL.fz-rz*PL.fx);if(al>0&&al<60&&o.jam>0&&lt<8)o.jam=Math.max(0.1,o.jam-(save.horn?4:2.5));if(al>0&&al<28&&lt<2.2&&o.soft&&R()<ch){o.honk=0.3+R()*0.4;if(o.wild&&!o.wrong&&o.e.hw){o.wo=o.e.hw-0.8;o.wt=4;o.sw=0;}}}}
-function togglePause(){if(state==='drive'){state='paused';$('mbox').innerHTML=`<h2>❚❚ Paused</h2><button class="btn good" data-a="r">▶ Resume</button><button class="btn alt" data-a="road">↺ Put my CNG back on the road</button><button class="btn alt" data-a="q">⌂ Quit shift (today's money is kept)</button>`;$('modal').style.display='flex';
-    $('mbox').onclick=e=>{const a=e.target.dataset.a;if(a==='r')closeModal();if(a==='road'){closeModal();resetToRoad();}if(a==='q'){$('modal').style.display='none';state='drive';endDay('quit');}};}
+function togglePause(){if(state==='drive'){state='paused';memeStop();$('mbox').innerHTML=`<h2>❚❚ Paused</h2><button class="btn good" data-a="r">▶ Resume</button><button class="btn alt" data-a="road">↺ Put my CNG back on the road</button><button class="btn alt" data-a="meme">${memeLabel()}</button><button class="btn alt" data-a="q">⌂ Quit shift (today's money is kept)</button>`;$('modal').style.display='flex';
+    $('mbox').onclick=e=>{const a=e.target.dataset.a;if(a==='meme'){memeToggle();e.target.textContent=memeLabel();}if(a==='r')closeModal();if(a==='road'){closeModal();resetToRoad();}if(a==='q'){$('modal').style.display='none';state='drive';endDay('quit');}};}
   else if(state==='paused')closeModal();}
 $('b-play').onclick=()=>{audio();if(!HOME_OK)return;if(save.day>1)openGarage();else startDay();};
 $('b-garage').onclick=()=>{audio();if(HOME_OK)openGarage();};
 $('b-reset').onclick=()=>{if(confirm('Erase your CNG Run save and start from Day 1?')){save=NEW_SAVE();store();showTitle();}};
+$('b-meme').textContent=memeLabel();$('b-meme').onclick=memeToggle;
 $('b-gfx').onclick=()=>{localStorage.setItem('cngrun.gfx',HIGH?'low':'high');location.reload();};
 
 // ---------------- main loop ----------------
