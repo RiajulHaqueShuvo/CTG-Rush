@@ -516,3 +516,17 @@ A small, original city-driving game. You drive a CNG auto-rickshaw anywhere in a
 - Not there yet: the GEC / 2 No. Gate side ramps and the Dewanhat rail overpass; not tried on a real phone.
 - 2026-12-15: first version of the real map made and tested.
 - 2026-12-15: new vehicles with BRTC double-decker, crash rules, crossing people, golis, landmarks, night light, phone layout. Tests: 23 of 24 autopilot trips finished, no traffic jams, 6 of 6 chases caught.
+
+### Trouble on the road (2026-12-16, owner's ideas; block `trouble` in `cng-run/index.html`)
+- Hunters: traffic agents with `o.hunt` ('police' | 'mob' | 'chanda') moved by `huntStep`; they follow `TRAIL` (where the player drove). `toRoad(o)` makes one normal traffic again. `clearTrouble()` removes everything (new day, end of day, blast). `busy()` = somebody is after the player: no new events, no shops or offers, only the drop-off works.
+- Police: missing a checkpost -> `startHeat('post')`, 60 s; hitting the VIP car or its escort -> `startHeat('vip')`, 45 s. Caught (police within 7 m while slower than 3.2 m/s for 3 s) = `POLICE_FINE` 500 taka. Time over = case cancelled.
+- Crowd: `startMob` after hitting a light vehicle, CNG, tomtom or a person; 24 s; caught = `beat`, about 50-60 health lost, never below 12.
+- Surprise chandabaj: `gangTick`, a motorbike about every 85-145 s, stops the CNG, then the normal dialog and chase. Ramming him before he stops you also gives his bag.
+- VIP: `spawnVip`, three agents share `vip.path`; they ignore signals.
+- Rickshaws: `rickTraits` (wander, stop suddenly, 16% drive the wrong way), `spawnJam` (opens by itself in 14-20 s, sooner with the horn). New types: battery, tomtom, thela.
+- `o.push`: a driver who has waited 5 s for a standing player creeps past; without it whole junctions locked up.
+- Mirror (`MIR`, `mirrorDraw`): a rear-view picture under the HUD while police, crowd, chandabaj or VIP come from behind. Drawn into a small target every 3rd (low: 4th) frame. Never hide `PL.mesh` for it: the headlight is a scene light, and changing the number of lights rebuilds all shaders (0.2 s freeze). `mirrorWarm` builds them on the title screen.
+- `copGlow`: soft red/blue screen edges when police are within 45 m.
+- Traffic: 78 vehicles (46 on low), new ones appear mostly ahead on the player's road; `poolMesh(type)` shares ready-made meshes. Drivers more than 130 m away think every second frame. Vehicles that stand too long are removed (`o.idle`: 20 s behind, 55 s in front).
+- `setInst` replaces three's `setMatrixAt` for people (it became very slow after mesh cloning).
+- Tests after the review: autopilot escaped the police 16 of 24 and the crowd 11 of 24 times (police 12 of 24 in an earlier run); 6 of 6 long trips finished; six 14-minute runs without a traffic lock. About 15 ms a frame on this computer on high (about 13.5 before the review). The real-phone speed is still untested.
