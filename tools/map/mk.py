@@ -27,6 +27,6 @@ for _,k,x,z in L:
 print(len(L),len(out),collections.Counter(o[0] for o in out))
 D={'nodes':{k:[r(x),r(z)] for k,(x,z) in N['nodes'].items()},'edges':[[e['a'],e['b'],[v for x,z in e['p'] for v in(r(x),r(z))]] for e in N['edges']],'pois':[[k,r(x),r(z)] for k,x,z in out]}
 import os
-o=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','cng-run-map');os.makedirs(o,exist_ok=True)
+o=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','cng-run');os.makedirs(o,exist_ok=True)
 open(o+'/map-data.js','w',encoding='utf-8').write('// Road lines and place positions: (c) OpenStreetMap contributors, Open Database License (ODbL). https://www.openstreetmap.org/copyright\n// Simplified and scaled to 60% of real length. x = east, z = south, metres.\nconst MAPD='+json.dumps(D,separators=(',',':'))+';\n')
 print(os.path.getsize(o+'/map-data.js'))
