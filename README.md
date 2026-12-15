@@ -14,6 +14,8 @@ Or open `ctg-rush/index.html` in Chrome (double-click it).
 
 **Also on the hub: CNG Run** (`cng-run/`) — a small city-driving game: drive a CNG anywhere in a Chattogram city grid (3+3 lane avenues, 2+2 side streets, junctions with traffic lights), forward, reverse and round every corner. Bargain fares or use the meter, carry odd passengers, dodge rickshaws, buses and ambulances, pay the chandabaj and then chase him down for his money bag, stop at police checkposts, fix your CNG at a mistri, join a CNG stand line, take brick-lane shortcuts over bamboo bridges, listen to the radio, drive through Eid rush and rain days, and build a CNG fleet. Play: https://riajulhaqueshuvo.github.io/CTG-Rush/cng-run/
 
+**Test: CNG Run on real Chattogram roads** (`cng-run-map/`, not on the hub yet) — 2 No. Gate, GEC, WASA, Tiger Pass, Dewanhat and Agrabad with two flyovers. Play: https://riajulhaqueshuvo.github.io/CTG-Rush/cng-run-map/ . Map data © OpenStreetMap contributors.
+
 On phones and tablets an on-screen joystick and buttons appear automatically. The yellow ✦ button changes to whatever you can do right now (talk, buy, race, fish…). Small buttons on the side: ⏸ pause, ⛶ full screen, 🎥 camera, 3D switch. Pinch with two fingers to zoom. The game pauses by itself when you leave the tab or lock the phone.
 
 | Key | Action |

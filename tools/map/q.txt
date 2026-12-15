@@ -1,0 +1,5 @@
+[out:json][timeout:120];
+(
+ way["highway"~"^(motorway|trunk|primary|secondary|tertiary|residential|unclassified|living_street)(_link)?$"](22.318,91.800,22.374,91.832);
+);
+out body geom;

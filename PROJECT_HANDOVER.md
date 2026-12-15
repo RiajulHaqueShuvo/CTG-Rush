@@ -497,3 +497,21 @@ A small, original city-driving game. You drive a CNG auto-rickshaw anywhere in a
 - 2026-12-14 (7th): the hub loads `games.js?v=2`. Browsers had kept the old game list for up to 10 minutes, so the CNG Run card did not show. **Raise the `?v=` number in `/index.html` every time `games.js` changes.**
 - 2026-12-14 (8th): **CNG Run v2** — rebuilt as a city grid: free driving (reverse, turns), 7×7 roads with 49 junctions and signals, avenues 3+3 lanes with a median, side streets 2+2, rounded corners, junction-following traffic AI, chandabaj spots, police checkposts on avenues, GPS route + minimap + big map, night window glow, Graphics HIGH/LOW. New og.jpg. Hub `games.js` text updated and the hub now loads `games.js?v=3`.
 - 2026-12-14 (9th): **CNG Run v2.1** — chandabaj stops the CNG, then flees with his money bag (ram him to take it all); 4 repair shops; 3 CNG stands with line card and queue; ambulance, microbus, pickup, van-rickshaw, bicycle; roadside rubbish and parked rickshaws; 6 brick goli shortcuts with khal and bamboo bridge; radio (N); Eid / rain / Boishakh days. All 10 of the owner's CNG ideas are now in.
+
+## 14. CNG Run real map (TEST, pushed 2026-12-15, not on the hub): `cng-run-map/`
+- Real road lines from OpenStreetMap at 60% of real length: Bayezid / Muradpur, 2 No. Gate, GEC, WASA, Lalkhan Bazar, Tiger Pass, Dewanhat, Choumuhani, Agrabad, Barik Building, plus O.R. Nizam, Mehedibag, Zakir Hossain, CRB, Pologround, DT, Station, Strand and Agrabad Access roads. `map-data.js` holds nodes, 30 roads and 309 places; made with `tools/map/`.
+- Credit "Map data (c) OpenStreetMap contributors" is on the start screen and the big map. The licence (ODbL) needs it: never remove it.
+- Code (`index.html`, started as a copy of `cng-run/`, loads three.js from `../cng-run/lib/`, save key `cngmap.v1`): a `Seg` is a curved road between two nodes; edges are its two directions; `frameAt(e,s)` gives position and direction, `lanePos(e,s,off)` a lane point. Corners are fillet circles (`nd.cor`). Kerbs and medians are `WALLS` (`wallPush`). Signals are per arm (`sig(e)`, opposite arms share a phase). Scenery is built in 160 m chunks.
+- Flyovers: 2 segs with `fly:1` between `foot1`-`foot2` (Akhtaruzzaman) and `foot3`-`foot4` (expressway). `segMed` widens the ground road round a ramp; `PL.fly`, `PL.y`, `flyTick`, `flyPush` keep the CNG on the deck. Anything that compares vehicles must also compare `y`.
+- `followRoute` moves along the yellow line and searches again only when the driver leaves it.
+- Places (hospital, mosque, school, bank, fuel...) stand at their real positions with general names only, no real brands.
+- Crash rules (owner's, `hitCar`): `VT.light` (rickshaw, van, cycle, motorcycle) -> `smash`: the vehicle breaks and its people fall, then stand up; same-size vehicles -> `bump`: damage by speed; `big` (bus, BRTC, truck) at 4.5 m/s or more -> `blast`: state 'blast' for 3.4 s, then rebuild for 500 taka or end the shift, slower only scratches. `FX` holds all crash pieces, `WRECK` what other drivers must stop for, `damageLook` shows dents and smoke at low health.
+- Crossing people: the first `XN` of `peds` (`cr`) use `crossPed`; `XP` lists those on the road so traffic stops; `knock(p)` makes one fall and stand up again.
+- Vehicles: one model function each (`cngModel` ... `brtcModel`), `{empty:1}` = no riders (parked).
+- Golis: `planAlleys` finds up to 10 straight gaps between two roads (they are NOT real golis), `e.gaps` cuts the kerbs, all have a bamboo bridge (`a.canal`). Only the player uses them; the guide line does not.
+- Landmarks: `buildLandmarks` (Tiger statue, stadium, old railway station), simple shapes, not exact copies.
+- Night: `POOLS` are light circles under lamps, `PL.beam` the headlight. Touching a kerb at an angle now turns the CNG along it (`updatePlayer`); before, it stuck there.
+- Phone: `#h-mid` holds trip and guide pills; the big map has the real map's shape; touch buttons hide while it is open.
+- Not there yet: the GEC / 2 No. Gate side ramps and the Dewanhat rail overpass; not tried on a real phone.
+- 2026-12-15: first version of the real map made and tested.
+- 2026-12-15: new vehicles with BRTC double-decker, crash rules, crossing people, golis, landmarks, night light, phone layout. Tests: 23 of 24 autopilot trips finished, no traffic jams, 6 of 6 chases caught.
