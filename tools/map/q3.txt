@@ -1,0 +1,1 @@
+[out:json][timeout:120];way["highway"~"^(trunk|primary|secondary|tertiary|trunk_link|primary_link|secondary_link|tertiary_link)$"](22.215,91.765,22.335,91.845);out geom;

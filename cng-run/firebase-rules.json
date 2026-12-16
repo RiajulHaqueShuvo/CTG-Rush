@@ -1,0 +1,33 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "scores": {
+      ".read": "query.limitToLast <= 50",
+      ".indexOn": ["t", "m"],
+      "$id": {
+        ".write": "newData.exists() && $id.matches(/^[A-Z2-9]{16}$/)",
+        ".validate": "newData.hasChildren(['n', 't', 'm', 'd']) && (!data.exists() || (newData.child('t').val() >= data.child('t').val() && newData.child('m').val() >= data.child('m').val()))",
+        "n": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 14" },
+        "t": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 360000" },
+        "m": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000" },
+        "d": { ".validate": "newData.val() === now" },
+        "$other": { ".validate": false }
+      }
+    },
+    "rooms": {
+      "$code": {
+        ".read": "$code.matches(/^[A-Z2-9]{6}$/)",
+        "$pid": {
+          ".write": "$code.matches(/^[A-Z2-9]{6}$/) && $pid.matches(/^[A-Z2-9]{10}$/)",
+          ".validate": "newData.hasChildren(['n', 'c', 'p', 't'])",
+          "n": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 14" },
+          "c": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 20" },
+          "p": { ".validate": "newData.isString() && newData.val().length <= 90" },
+          "t": { ".validate": "newData.val() === now" },
+          "$other": { ".validate": false }
+        }
+      }
+    }
+  }
+}

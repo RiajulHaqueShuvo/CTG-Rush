@@ -536,3 +536,14 @@ A small, original city-driving game. You drive a CNG auto-rickshaw anywhere in a
 - Events: day start = kemonaso, passenger boards = chalo, chandabaj = salam, chandabaj runs = pothombar, chandabaj caught or police escaped = catlaugh, police chase = arebaap, crowd = moron, crowd hits = slap, crash = faaah, person hit = ahh, blast = chicken, end of day = hisab, person hit and every 3rd crowd hit = bone, fare refused or chandabaj angry = rag, VIP car near = hilevel.
 - Horn: `cng-run/snd/horn.mp3` (owner's file) played by `hornPlay`, also when meme sounds are off; the pressure horn upgrade plays it deeper and louder.
 - The clips belong to other people (film dialogue, internet memes). The owner was told and chose to use all of them. If a claim comes: delete the file and its line in `MEME` and its `meme()` calls.
+
+### New areas, leaderboard and rooms (2026-12-16)
+- **Map**: 28 km of road. New: Bahaddarhat, Bus Terminal, Muradpur to Panchlaish, Chawkbazar, Anderkilla, Laldighi, Kotwali, New Market, Sadarghat, Customs, Port, EPZ, Steel Mill, Kathgar, North Patenga, Patenga beach, Naval, Airport. 8 landmarks. Everything south of Barik Building is squeezed to about 25% of real length (the rest is 60%), otherwise a trip to Patenga takes about 8 minutes. Tools: `tools/map/net2.py` and `mk2.py`.
+- The sea side of the beach roads has sand, stalls and boats (`planSea`, `buildSea`, `e.sea`, `onSea`). Random spots use `nearS()`/`nearF()` near the player, not the whole map. `pickDest` takes roads within 1500 m.
+- **Record**: `save.run` = seconds on the move since the last blast or broken CNG. Best values and the player id are in localStorage `cngrun.net`.
+- **Online** (block `leaderboard and play with friends`): Firebase Realtime Database by plain REST and EventSource, no library. Address in `cng-run/online.js`; **empty = all online buttons are hidden**. Raise `online.js?v=` when it changes. Rules: `cng-run/firebase-rules.json`. Owner's steps: `cng-run/ONLINE_SETUP.md`.
+  - Data: `scores/<id>` {n,t,m,d}; `rooms/<code>/<pid>` {n,c,p,t}, where p = "x,z,y,heading,speed,money,horn count,driving,sender clock". Sent 4 times a second on the move, every 3 s when still. Room limit 6.
+  - Each player has their own traffic and passengers: friends are seen, heard (horn) and on the map, but there is no crash between friends.
+  - No login, so a person who writes code can send a false score inside the rule limits.
+- Speed: parked vehicles are now in 300 m groups; about 165k triangles a frame near GEC on high (was 240k before this update). Memory about 250 MB (was 140 MB). Load about 1.1 to 1.4 times the old time on this computer.
+- Tests: `tools/tests/cng-online/` has a small copy of the database that runs the real rules file (`mockdb.mjs`) and a two-browser test (`two.mjs`). On localhost only, `localStorage['cngrun.db']='http://127.0.0.1:8798'` turns online on. **Not tested yet: a real Firebase project and a real phone.**

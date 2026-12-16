@@ -1,0 +1,8 @@
+import {openChrome} from './cdp.mjs';const W=ms=>new Promise(r=>setTimeout(r,ms));
+const c=await openChrome('about:blank',{prof:process.cwd()+'/prof_s'+Date.now()%1e6,w:900,h:600,port:9381});
+await c.send('Page.addScriptToEvaluateOnNewDocument',{source:"try{localStorage.setItem('cngrun.db','http://127.0.0.1:8798');localStorage.setItem('cngrun.net',JSON.stringify({name:'Riaj'}))}catch(e){}"});
+await c.send('Page.navigate',{url:'http://127.0.0.1:8799/cng-run/index.html'});for(let k=0;k<100;k++){await W(300);if(await c.ev("state==='title'&&!document.getElementById('b-play').disabled").catch(()=>0))break;}
+const code=await c.ev("joinRoom(rid(6),true).then(()=>ROOM.code)");await c.ev("netClose();startDay();for(const f of FEATS)f.done=true;0");await W(1500);await c.ev("if(state==='modal')closeModal();0");const [x,z]=await c.ev('[PL.x,PL.z]');
+const t0=Date.now();let go=true,first=true;(async()=>{while(go){const t=Date.now()-t0,j=Math.random()*250;const body={n:'Bot',c:1,p:[x+3,(z-60+t*0.01).toFixed(1),0,0,10,0,0,1,t+90000].join(','),t:{'.sv':'timestamp'}};setTimeout(()=>fetch(`http://127.0.0.1:8798/rooms/${code}/ZZZZZZZZZA.json`,{method:'PATCH',body:JSON.stringify(body)}).catch(()=>{}),j);await W(250);}})();
+await W(2500);const tr=await c.ev("new Promise(r=>{const L=[];const t0=performance.now();let l=null;const q=()=>{const f=[...FR.values()][0];if(f){const n=performance.now();if(l&&n>l[1]+30){L.push((f.z-l[0])/(n-l[1])*1000);l=[f.z,n];}else if(!l)l=[f.z,n];}if(performance.now()-t0<7000)requestAnimationFrame(q);else r(L)};q()})");go=false;
+const s=tr.sort((a,b)=>a-b),q=p=>s[Math.floor((s.length-1)*p)].toFixed(1);console.log('true speed 10; n',s.length,'min',q(0),'p5',q(.05),'median',q(.5),'p95',q(.95),'max',q(1));c.close();process.exit(0);

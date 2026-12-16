@@ -19,7 +19,7 @@ window.GAMES = [
     id: 'cng-run',
     title: 'CNG Run',
     bn: 'সিএনজি রান',
-    desc: 'Drive a CNG on real Chattogram roads: GEC, Tiger Pass, Dewanhat, Agrabad and two flyovers. Bargain fares, dodge BRTC buses, escape the police and angry crowds, chase the chandabaj and build your own CNG fleet.',
+    desc: 'Drive a CNG on real Chattogram roads: GEC, New Market, Agrabad, the Port, Patenga beach and the Airport. Bargain fares, dodge BRTC buses, escape the police and angry crowds, chase the chandabaj and build your own CNG fleet.',
     path: 'cng-run/',
     img: 'cng-run/og.jpg?v=3',
     emoji: '🛺',
