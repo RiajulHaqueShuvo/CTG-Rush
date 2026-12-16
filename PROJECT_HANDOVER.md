@@ -547,3 +547,14 @@ A small, original city-driving game. You drive a CNG auto-rickshaw anywhere in a
   - No login, so a person who writes code can send a false score inside the rule limits.
 - Speed: parked vehicles are now in 300 m groups; about 165k triangles a frame near GEC on high (was 240k before this update). Memory about 250 MB (was 140 MB). Load about 1.1 to 1.4 times the old time on this computer.
 - Tests: `tools/tests/cng-online/` has a small copy of the database that runs the real rules file (`mockdb.mjs`) and a two-browser test (`two.mjs`). On localhost only, `localStorage['cngrun.db']='http://127.0.0.1:8798'` turns online on. **Not tested yet: a real Firebase project and a real phone.**
+
+### Footpath, jumps, gas, booster, andolon (2026-12-16 evening, owner's ideas; block `footpath, jumps, speed breakers...`)
+- **Footpath**: the kerb is now only a step. `kerbLine(P,2)` puts the kerb in `KERBS` and the real wall at `FWALL` (house line). `onFoot(x,z)` = behind the nearest kerb. Trees, poles, huts and pumps stop the CNG through `POSTS/addPost/postTick`. People jump aside 85% (`footPeds`), else they fall and a crowd comes. Speed x0.72 there.
+- **Height**: `airTick` owns `PL.yy` (height), `PL.vy`, `PL.air`. Do not set `PL.y` directly. Above 1.3 m small vehicles can be jumped over.
+- **Speed breakers**: `buildBumps` (28 places, both directions, own small meshes because the road chunks hide thin boxes), `bumpTick`. Below 6.5 m/s soft, above = jump, damage, and 2 or more on a trip cost 1 star. Traffic slows to 4.5.
+- **Andolon**: `planBlocks/buildBlocks/setBlocks/blockTick` at Sholoshahar, 2 No. Gate and Tiger Pass; 2 or 3 are closed each day. Slide in the kerb lane for both directions: about 33 km/h is enough, the sign says 40+. Good jump = +50 taka. Hitting the crowd = damage and angry people. Traffic does not enter those roads (`blkOn`), route cost +120. Slogans are neutral, no political party.
+- **Gas**: `save.gas`, 0.021% per metre, x2.2 with booster. 24 stations at real OpenStreetMap "fuel" places (`GASP` -> `buildGas`); furthest road point is about 1 km from one. Empty = 1.9 m/s or 30% by phone for 90 taka.
+- **Booster**: `boostTick`, E/B or the rocket button, x1.42 top speed, upgrade `UP.nos`.
+- **Refuse the chandabaj**: `beatUp/beatTick/robAmt`: 3 men beat the CNG and take 35% of the day's money (120/150 to 400), then `startChase` so the bag can be won back.
+- **Sound**: all sound goes through `MO` (gain + compressor); effects were 5-10x quieter than the voices. `audio()` runs on every click, touch and key, so sound returns after a phone lock or call, and failed clips load again.
+
