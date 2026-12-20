@@ -4,15 +4,28 @@
     ".write": false,
     "scores": {
       ".read": "query.limitToLast <= 50",
-      ".indexOn": ["t", "m"],
+      ".indexOn": [
+        "t",
+        "m"
+      ],
       "$id": {
         ".write": "newData.exists() && $id.matches(/^[A-Z2-9]{16}$/)",
         ".validate": "newData.hasChildren(['n', 't', 'm', 'd']) && (!data.exists() || (newData.child('t').val() >= data.child('t').val() && newData.child('m').val() >= data.child('m').val()))",
-        "n": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 14" },
-        "t": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 360000" },
-        "m": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000" },
-        "d": { ".validate": "newData.val() === now" },
-        "$other": { ".validate": false }
+        "n": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 14"
+        },
+        "t": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 360000"
+        },
+        "m": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000"
+        },
+        "d": {
+          ".validate": "newData.val() === now"
+        },
+        "$other": {
+          ".validate": false
+        }
       }
     },
     "rooms": {
@@ -21,11 +34,96 @@
         "$pid": {
           ".write": "$code.matches(/^[A-Z2-9]{6}$/) && $pid.matches(/^[A-Z2-9]{10}$/)",
           ".validate": "newData.hasChildren(['n', 'c', 'p', 't'])",
-          "n": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 14" },
-          "c": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 20" },
-          "p": { ".validate": "newData.isString() && newData.val().length <= 90" },
-          "t": { ".validate": "newData.val() === now" },
-          "$other": { ".validate": false }
+          "n": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 14"
+          },
+          "c": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 20"
+          },
+          "p": {
+            ".validate": "newData.isString() && newData.val().length <= 90"
+          },
+          "t": {
+            ".validate": "newData.val() === now"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
+    "races": {
+      "$code": {
+        ".read": "$code.matches(/^[A-Z2-9]{6}$/)",
+        ".write": "$code.matches(/^[A-Z2-9]{6}$/)",
+        ".validate": "newData.hasChildren(['id', 'a', 'b', 'n', 't'])",
+        "id": {
+          ".validate": "newData.isString() && newData.val().matches(/^[A-Z2-9]{6}$/)"
+        },
+        "a": {
+          ".validate": "newData.isString() && newData.val().length <= 12"
+        },
+        "b": {
+          ".validate": "newData.isString() && newData.val().length <= 12"
+        },
+        "n": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 14"
+        },
+        "t": {
+          ".validate": "newData.val() === now"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "rr": {
+      "$code": {
+        ".read": "$code.matches(/^[A-Z2-9]{6}$/)",
+        "$pid": {
+          ".write": "$code.matches(/^[A-Z2-9]{6}$/) && $pid.matches(/^[A-Z2-9]{10}$/)",
+          ".validate": "newData.hasChildren(['n', 'ms', 'id'])",
+          "n": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 14"
+          },
+          "ms": {
+            ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 3600000"
+          },
+          "id": {
+            ".validate": "newData.isString() && newData.val().matches(/^[A-Z2-9]{6}$/)"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
+    "stats": {
+      ".read": true,
+      "all": {
+        ".write": true,
+        ".validate": "newData.isNumber() && newData.val() === (data.exists() ? data.val() + 1 : 1)"
+      },
+      "d": {
+        "$day": {
+          ".write": "$day.matches(/^20[0-9]{6}$/)",
+          ".validate": "newData.isNumber() && newData.val() === (data.exists() ? data.val() + 1 : 1)"
+        }
+      }
+    },
+    "live": {
+      ".read": "query.orderByChild === 't' && query.limitToLast <= 1000",
+      ".indexOn": [
+        "t"
+      ],
+      "$id": {
+        ".write": "$id.matches(/^[A-Z2-9]{10}$/)",
+        ".validate": "newData.hasChildren(['t'])",
+        "t": {
+          ".validate": "newData.val() === now"
+        },
+        "$other": {
+          ".validate": false
         }
       }
     }

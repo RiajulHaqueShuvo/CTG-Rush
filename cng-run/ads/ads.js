@@ -7,5 +7,5 @@
 window.CNG_ADS = [
   {title: 'আপনার ব্র্যান্ড এখানে', sub: 'YOUR BRAND HERE', bg: '#0d47a1', bg2: '#00acc1'},
   {img: '../ctg-rush/og.jpg'},
-  {title: 'Bornoayan Games', sub: 'Chattogram-er nijer game', bg: '#b71c1c', bg2: '#ff8f00'},
+  {title: 'SR Game', sub: 'Chattogram-er nijer game', bg: '#b71c1c', bg2: '#ff8f00'},
 ];

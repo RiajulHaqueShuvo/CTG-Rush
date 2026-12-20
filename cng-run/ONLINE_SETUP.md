@@ -12,6 +12,12 @@ Leaderboard ar "Bondhur shathe khelo" code ready. Shudhu ekta free online databa
 
 Address-ta gopon kichu na, game-er code-e shobai dekhte pabe. Password ba key kauke dio na; game-er ogula lage na.
 
+## Koto jon khelche dekhar page
+Database set hole ei page khulo: https://riajulhaqueshuvo.github.io/CTG-Rush/cng-run/stats.html
+- **Ekhon online:** gotto 2.5 minute-e jader game khola chilo (game khola thakle prottek 45 second-e janay).
+- **Aj / Mot:** koto ta alada phone ba browser game khuleche. Ek phone dine ek bar-i gona hoy.
+- Page-ta Google-e ashbe na (noindex), kintu link je pabe se-o dekhte parbe. Title screen-eo sobai "Ekhon X jon online" dekhe.
+
 ## Jana dorkar
 - **Free limit (Spark plan):** ek shathe 100 ta connection, mashe 10 GB. Limit shesh hole online kaj korbe na, kintu taka kate na (card add na korle).
 - **Cheat:** login nei, tai keu chaile code likhe mittha score pathate pare. Rules shudhu onek boro number, boro naam ar onner score komano atkay.
