@@ -48,6 +48,9 @@
           },
           "$other": {
             ".validate": false
+          },
+          "q": {
+            ".validate": "newData.isString() && newData.val().matches(/^[0-9]{1,2}\\.[0-9]{1,6}$/)"
           }
         }
       }
@@ -119,6 +122,28 @@
       "$id": {
         ".write": "$id.matches(/^[A-Z2-9]{10}$/)",
         ".validate": "newData.hasChildren(['t'])",
+        "t": {
+          ".validate": "newData.val() === now"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "players": {
+      ".read": "query.orderByChild === 't' && query.limitToLast <= 500",
+      ".indexOn": [
+        "t"
+      ],
+      "$id": {
+        ".write": "$id.matches(/^[A-Z2-9]{10}$/)",
+        ".validate": "newData.hasChildren(['n','k','t'])",
+        "n": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 14"
+        },
+        "k": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100000"
+        },
         "t": {
           ".validate": "newData.val() === now"
         },

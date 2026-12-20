@@ -27,6 +27,10 @@
   .note{margin-top:22px;color:#9aa4b8;font-size:13px}
   .err{background:#3a1f24;border:1px solid #6b2e38;color:#ffc4cc;border-radius:12px;padding:14px;margin-top:10px}
   a{color:#7dd3ff}
+  .pl{background:#1b2232;border:1px solid #2a3348;border-radius:14px;overflow:hidden}
+  .pr{display:grid;grid-template-columns:28px 1fr auto auto;gap:10px;padding:9px 12px;border-top:1px solid #2a3348;align-items:center}.pr:first-child{border-top:0}
+  .pr .n{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pr .k{color:#ffe9a8;font-size:13px}.pr .t{color:#9aa4b8;font-size:13px;min-width:92px;text-align:right}
+  .pr .o{width:10px;height:10px;border-radius:50%;background:#3a4258}.pr .o.on{background:#2ecc71}.pl .e{padding:14px;color:#9aa4b8}
   @media(max-width:480px){.cards{grid-template-columns:1fr 1fr}.c.live{grid-column:1/3}.c .v{font-size:28px}.b small{font-size:9px}}
 </style>
 </head>
@@ -42,10 +46,13 @@
     </div>
     <h2>Shesh 14 din (prottek din koto jon)</h2>
     <div class="bars" id="bars"></div>
+    <h2>👤 Player-ra (<span id="pc">0</span> jon, notun theke purono)</h2>
+    <div class="pl" id="pl"><div class="e">Load hocche…</div></div>
   </div>
   <div class="note">
     "Ekhon online" = gotto 2.5 minute-e jader game khola chilo.<br>
     "Aj" ar "Mot" = alada phone/browser, ek phone dine ek bar-i gona hoy (Bangladesh somoy).<br>
+    Player list = je naam diye khelse (shesh 500 jon). 🟢 = ekhon online. "din" = koto alada din khelse.<br>
     <a href="./">← Game-e jao</a>
   </div>
 </div>
@@ -56,11 +63,16 @@ const day8=ms=>new Date(ms+6*3600e3).toISOString().slice(0,10).replace(/-/g,'');
 const get=(p,q)=>fetch(DB+'/'+p+'.json'+(q||''),{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json();});
 function bars(d){const el=$('bars');el.innerHTML='';const now=Date.now(),L=[];for(let k=13;k>=0;k--){const ms=now-k*864e5,key=day8(ms);L.push([key,+((d||{})[key])||0,k===0]);}
   const mx=Math.max(1,...L.map(x=>x[1]));for(const [key,n,t] of L){const b=document.createElement('div');b.className='b'+(t?' t':'');b.innerHTML=`<em>${n?fmt(n):''}</em><i style="height:${Math.round(n/mx*120)}px"></i><small>${t?'Aj':key.slice(6)+'/'+key.slice(4,6)}</small>`;el.appendChild(b);}}
+function ago(ms){const s=Math.max(0,(Date.now()-ms)/1000|0);if(s<90)return'ekhon';const m=s/60|0;if(m<60)return m+' min age';const h=m/60|0;if(h<24)return h+' ghonta age';const d=h/24|0;return d+' din age';}
+function players(P,live){const el=$('pl'),L=Object.entries(P||{}).filter(([id,v])=>v&&typeof v.n==='string').sort((a,b)=>(+b[1].t||0)-(+a[1].t||0));$('pc').textContent=fmt(L.length);
+  if(!L.length){el.innerHTML='<div class="e">Ekhono keu naam diye khele nai.</div>';return;}el.innerHTML='';
+  for(const [id,v] of L){const r=document.createElement('div');r.className='pr';const on=!!(live&&live[id]);
+    r.innerHTML='<i class="o'+(on?' on':'')+'"></i><span class="n"></span><span class="k"></span><span class="t"></span>';r.querySelector('.n').textContent=v.n;r.querySelector('.k').textContent=(+v.k||1)+' din';r.querySelector('.t').textContent=on?'🟢 online':ago(+v.t||0);el.appendChild(r);}}
 async function load(){
   if(!DB){$('box').innerHTML='<div class="err">Database ekhono set kora hoy nai. <b>cng-run/online.js</b> file-e Firebase database-er link boshale ei page kaj korbe (dekho cng-run/ONLINE_SETUP.md).</div>';return;}
   try{
     const [live,all,d]=await Promise.all([get('live','?orderBy=%22t%22&startAt='+(Date.now()-150000)+'&limitToLast=1000'),get('stats/all'),get('stats/d')]);
-    $('v-live').textContent=fmt(Object.keys(live||{}).length);$('v-all').textContent=fmt(all);$('v-day').textContent=fmt((d||{})[day8(Date.now())]);bars(d);
+    $('v-live').textContent=fmt(Object.keys(live||{}).length);get('players','?orderBy=%22t%22&limitToLast=500').then(P=>players(P,live)).catch(()=>{$('pl').innerHTML='<div class="e">Player list ana gelo na. Firebase Rules notun kore paste koro (cng-run/firebase-rules.json).</div>';});$('v-all').textContent=fmt(all);$('v-day').textContent=fmt((d||{})[day8(Date.now())]);bars(d);
     $('upd').textContent='Shesh update: '+new Date().toLocaleTimeString('en-GB');
   }catch(e){$('upd').textContent='Database theke ana gelo na, abar chesta korchi…';}
 }
