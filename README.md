@@ -60,3 +60,5 @@ Made with HTML5 and JavaScript, using three.js for the 3D. All sounds are made i
 **Made by Riajul Haque.** © 2026 Riajul Haque. All rights reserved.
 
 You can play the games for free at https://riajulhaqueshuvo.github.io/CTG-Rush/ and read this code to learn from it. You may **not** copy, re-host, mirror, publish, sell or re-brand the games or any part of them without written permission. See [LICENSE](LICENSE).
+
+New in CNG Run: roadside stalls that jam the road, special passengers (emergency to Medical, flight, train, cricket fan and more), and a garage where you can decorate your CNG (sticker, LED lights, jhalor, flags).
