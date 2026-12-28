@@ -1,5 +1,7 @@
 import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from lib import *
+import busparts as B
+import random
 GL='#1d2a38';BK='#17181a';HL='#fff6d8';TL='#e01410';CH='#c4c9ce';GY='#3a3d41';WD='#6b4a33'
 def flatw(h):return lambda y,z:h
 def lights(hw,fz,bz,hy,ty,lw=0.3,lh=0.18):
@@ -11,17 +13,17 @@ def bus(out,dd=False):
     shell([(-L,0.42),(-L-0.03,1.2),(-L+0.22,H-0.25),(-L+0.5,H),(L-0.25,H),(L,H-0.3),(L,0.42)],flatw(hw),p,0.13,ax,r*1.15,0.2,0.18)
     for a in ax:
         tube((-hw*0.8,r,a),(hw*0.8,r,a),r*1.12,r*1.12,BK,14)
-        for s in(-1,1):wheel(s*(hw-0.16),a,r,0.3,'#8f959b',14,6)
-    rows=[(1.55,2.4)] if not dd else [(1.45,2.15),(2.75,3.5)]
+        for s in(-1,1):B.bigwheel(s*(hw-0.16),a,r,0.3)
+        B.archlip(hw,a,r)
+    rnd=random.Random(5 if dd else 3);rows=[(1.55,2.4)] if not dd else [(1.45,2.15),(2.75,3.5)]
     for y0,y1 in rows:
         n=8;a=-L+0.75;b=L-0.45;w=(b-a)/n
         for s in(-1,1):
-            box(0.012,y1-y0+0.16,b-a+0.1,'#22262b' if not dd else '#8e1015',s*(hw+0.002),(y0+y1)/2,(a+b)/2)
-            for k in range(n):
-                z0=a+k*w+0.04;z1=a+(k+1)*w-0.04;x=s*(hw+0.013);P=[(x,y0,z0),(x,y0,z1),(x,y1,z1),(x,y1,z0)];poly(P if s<0 else P[::-1],GL);box(0.02,0.025,z1-z0,CH,s*(hw+0.016),y1-0.25,(z0+z1)/2);box(0.02,y1-y0-0.2,0.02,CH,s*(hw+0.016),(y0+y1)/2-0.1,(z0+z1)/2)
+            for k in range(n):B.window(s,hw,a+k*w+0.05,a+(k+1)*w-0.05,y0,y1,rnd,None if dd else ('#b9503f' if k%2 else '#c9bfa2'))
         P=[(-1.0,y0+0.02,L+0.008),(1.0,y0+0.02,L+0.008),(0.95,y1,L+0.008),(-0.95,y1,L+0.008)];poly(P[::-1],GL)
     zf=lambda y:-L-0.03+max(0,(y-1.2)/(H-0.25-1.2))*0.25-0.012
-    for y0,y1 in([(1.4,2.45)] if not dd else [(1.35,2.2),(2.75,3.55)]):poly([(-1.08,y0,zf(y0)),(1.08,y0,zf(y0)),(1.04,y1,zf(y1)),(-1.04,y1,zf(y1))],GL);box(0.04,y1-y0,0.03,BK,0,(y0+y1)/2,zf((y0+y1)/2))
+    for q,(y0,y1) in enumerate([(1.4,2.45)] if not dd else [(1.35,2.2),(2.75,3.55)]):B.screen(lambda y:zf(y)+0.004,(y0,y1),1.05,q==0)
+    B.small(hw,L,H,ax,r);B.seams(hw,[-L+1.9,-1.2,0.4,1.6,L-0.9],0.55,1.4 if not dd else 1.3,'P70' if not dd else '#8e1015')
     for s in(-1,1):
         box(0.014,0.2,2*L-0.5,'P55' if not dd else '#f2d44a',s*(hw+0.003),1.2,0.05);box(0.014,0.07,2*L-0.5,'#f3f1e8',s*(hw+0.005),1.0,0.05);box(0.02,1.55,0.02,BK,s*(hw+0.004),1.25,-L+0.62)
         tube((s*hw,2.35 if not dd else 2.2,-L+0.15),(s*(hw+0.22),2.3 if not dd else 2.15,-L-0.15),0.02,0.02,BK,5);box(0.18,0.34,0.07,BK,s*(hw+0.22),2.05 if not dd else 1.9,-L-0.16,None,0.03)
