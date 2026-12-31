@@ -1,0 +1,1 @@
+[out:json][timeout:60];(way["highway"~"^(trunk|primary|secondary|tertiary)$"](22.355,91.70,22.525,91.86);way["railway"="rail"](22.315,91.70,22.525,91.86);node["railway"~"station|halt"](22.315,91.70,22.525,91.86););out geom tags;
