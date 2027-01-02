@@ -105,7 +105,7 @@ def wheel(x,z,r,w,rim='#b9bec4',n=14,sp=5):
         a=k*2*math.pi/sp;box(w*0.12,r*0.6,r*0.2,rim,x+s*w*0.34,r+math.cos(a)*r*0.33,z+math.sin(a)*r*0.33,(a,0,0))
     tube((x+s*w*0.3,r,z),(x+s*w*0.44,r,z),r*0.17,r*0.14,rim,8)
 def hexc(h):return tuple(int(h[i:i+2],16) for i in(1,3,5))
-def export(name,out,paint='P',ground=True,strength=0.75,rays=40,dist=1.1,flat=46):
+def export(name,out,paint='P',ground=True,strength=0.75,rays=40,dist=1.1,flat=46,share=False):
     """ join, bake soft shade (ambient occlusion) per corner, write the game's compact format. paint = colour names that take the vehicle's paint ("P" or "P80" = 80 % bright) """
     dg=bpy.context.evaluated_depsgraph_get();tris=[];vs=[];fs=[]
     for o,col,sm,ao in PARTS:
@@ -141,16 +141,18 @@ def export(name,out,paint='P',ground=True,strength=0.75,rays=40,dist=1.1,flat=46
             w=q@d;hit=bvh.ray_cast(p+n*0.012+w*0.004,w,dist)
             if hit[0] is not None:h+=1-0.55*(hit[3]/dist)
         cache[k]=v=max(0.0,1-strength*h/rays);return v
-    pal=[];pi={};uv={};P=[];N=[];Cc=[];K=[];A=[];I=[]
+    SH={};pal=[];pi={};uv={};P=[];N=[];Cc=[];K=[];A=[];I=[]
     for co,nn,col,ao in tris:
         for p,n in zip(co,nn):
             # nudge towards the middle of the face, so corners that touch other parts do not go fully black
             mid=(co[0]+co[1]+co[2])/3;q=p.lerp(mid,0.06);a=ao_at(q,n) if ao else 1.0
             c,kk=(col,0) if col[0]=='#' else ('#cccccc',int(col[1:] or 100))
             if c not in pi:pi[c]=len(pal);pal.append(c)
-            g=(p.x,p.z,-p.y);gn=(n.x,n.z,-n.y);key=(round(g[0],4),round(g[1],4),round(g[2],4),round(gn[0],2),round(gn[1],2),round(gn[2],2),pi[c],kk,round(a*24))
+            g=(p.x,p.z,-p.y);gn=(n.x,n.z,-n.y);key=(round(g[0],4),round(g[1],4),round(g[2],4),round(gn[0],2),round(gn[1],2),round(gn[2],2),pi[c],kk,0 if share else round(a*24))
             if key not in uv:uv[key]=len(P);P.append(g);N.append(gn);Cc.append(pi[c]);K.append(kk);A.append(int(a*255))
+            elif share:SH.setdefault(uv[key],[A[uv[key]]]).append(int(a*255))
             I.append(uv[key])
+    for i,q in SH.items():A[i]=int(sum(q)/len(q))# share=True: one soft shade per corner, half the file size
     assert len(P)<65536
     s=[max(abs(p[0]) for p in P) or 1,max(abs(p[1]) for p in P),max(abs(p[2]) for p in P)]
     import array

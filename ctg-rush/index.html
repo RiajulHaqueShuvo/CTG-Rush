@@ -83,7 +83,7 @@
     🧊 Now in 3D! L = switch to classic 2D · V = camera · mouse wheel = zoom<br>
     Ride CNGs, motorbikes, rickshaws · 🚤 speedboats on the river · ✈ plane at the Airport · 🚉 train through the city<br>
     🪖 Army Base: tanks, 🚁 helicopter, 🛩️ fighter jets (Q = fire) · 🚒 Fire Service: put out 🔥 fires with Q (press M for the map)</div>
-  <div class="credit">Made by <b>Riajul Haque</b> · © 2026 All rights reserved</div>
+  <div class="credit">Made by <b>Riajul Haque</b> · © 2026 All rights reserved<br><span style="font-size:11px;opacity:.85">Rickshaw model: <a href="https://sketchfab.com/3d-models/rickshaw-cf0ed3955bea45119ccacde916a6d54a" target="_blank" rel="noopener" style="color:#9be7ff">Indian theft auto</a> (CC BY 4.0) · CNG model: <a href="https://sketchfab.com/3d-models/cng-011baf8efab94b37988e16756951a2b1" target="_blank" rel="noopener" style="color:#9be7ff">asrafullislamsiam</a> (<a href="http://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener" style="color:#9be7ff">CC BY 4.0</a>)</span></div>
 </div>
 <button id="gear" title="Settings (O)">⚙</button>
 <div id="settings"><div class="sbox">
@@ -125,6 +125,15 @@
   #tbar{position:absolute;right:10px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px;pointer-events:auto;touch-action:none}
   #tbar button{width:40px;height:40px;border-radius:12px;border:1px solid rgba(255,255,255,.4);background:rgba(20,20,30,.55);color:#fff;font:bold 15px Segoe UI,sans-serif;padding:0}
   #c{touch-action:none}
+  /* phones held upright: everything sits under the vehicle, the road stays free */
+  @media (max-width:560px) and (min-height:521px){
+    #joy{left:14px;bottom:92px;width:112px;height:112px}
+    #knob{left:30px;top:30px;width:48px;height:48px}
+    #tbtns{right:10px;bottom:92px;grid-template-columns:repeat(3,48px);gap:8px}
+    #tbtns button{width:48px;height:48px;font-size:17px}
+    #tbar{top:43%}
+    #tbar button{width:36px;height:36px;font-size:13px}
+  }
   /* phones held sideways: smaller controls, pushed to the bottom corners */
   @media (max-height:520px){
     #joy{left:14px;bottom:14px;width:112px;height:112px}
@@ -136,7 +145,7 @@
   }
 </style>
 <script src="lib/three.min.js"></script>
-<script src="render3d.js"></script><script src="street3d.js"></script>
+<script src="models.js?v=1"></script><script>if(!/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)){const s=document.createElement("script");s.src="models2.js?v=1";s.async=true;document.head.appendChild(s);}</script><script src="look3d.js?v=1"></script><script src="render3d.js?v=2"></script><script src="street3d.js?v=2"></script>
 <script>
 // ---- home check: CTG Rush is made by Riajul Haque and may only run at its official address (or on the owner's own computer) ----
 const HOME_HOST=atob('cmlhanVsaGFxdWVzaHV2by5naXRodWIuaW8='),HOME_URL='https://'+HOME_HOST+'/CTG-Rush/ctg-rush/';
@@ -196,9 +205,11 @@ const P_ARMY_B1=9020,P_ARMY_B2=9021,P_ARMY_B3=9022,P_MESS=9023,P_AMOSQ=9024,P_MO
 const P_AHANGAR=9030,P_ARFF=9031,P_CARGO=9032;                                                 // airport: maintenance hangar, airport fire station, cargo shed
 const STALLC=['#e74c3c','#f1c40f','#2980b9','#27ae60','#e67e22','#8e44ad','#e84393'];
 function segDist(px,py,a,b){const dx=b[0]-a[0],dy=b[1]-a[1];const t=clamp(((px-a[0])*dx+(py-a[1])*dy)/(dx*dx+dy*dy),0,1);return Math.hypot(px-a[0]-dx*t,py-a[1]-dy*t);}
-function lineDist(x,y,L){let b=1e9;for(let k=0;k<L.length-1;k++)b=Math.min(b,segDist(x,y,L[k],L[k+1]));return b;}
+// shapes are kept as flat number lists: these two run hundreds of thousands of times while the map loads
+const flat=P=>{let f=P._f;if(!f||f.length!==P.length*2){f=new Float64Array(P.length*2);for(let i=0;i<P.length;i++){f[i*2]=P[i][0];f[i*2+1]=P[i][1];}P._f=f;}return f;};
+function lineDist(x,y,L){const f=flat(L),n=f.length-2;let b=1e18;for(let k=0;k<n;k+=2){const ax=f[k],ay=f[k+1],dx=f[k+2]-ax,dy=f[k+3]-ay;let t=((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy);t=t<0?0:t>1?1:t;const u=x-ax-dx*t,v=y-ay-dy*t,d=u*u+v*v;if(d<b)b=d;}return b<1e18?Math.sqrt(b):1e9;}
 function lineX(y,L){for(let k=0;k<L.length-1;k++){const [x1,y1]=L[k],[x2,y2]=L[k+1];if(y<=y2||k===L.length-2)return x1+(x2-x1)*(y-y1)/(y2-y1);}}
-function inPoly(x,y,P){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const [xi,yi]=P[i],[xj,yj]=P[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c;}return c;}
+function inPoly(x,y,P){const f=flat(P),n=f.length;let c=false;for(let i=0,j=n-2;i<n;j=i,i+=2){const yi=f[i+1],yj=f[j+1];if((yi>y)!==(yj>y)&&x<(f[j]-f[i])*(y-yi)/(yj-yi)+f[i])c=!c;}return c;}
 // mainland outline (tile coords); everything outside is the Bay of Bengal
 const LAND=[[31,-1],[30,20],[31,41],[34,60],[37,80],[42,100],[47,120],[53,138],[58,148],[61,160],[61,176],[64,188],[71,202],[82,214],[96,224],[106,229],[114,233],[124,235],[150,236],[MW+1,236],[MW+1,-1]];
 // Karnaphuli river: main channel and the eastern branch that wraps around Sitakunda Park
@@ -312,7 +323,7 @@ const BOAT_SOLID=t=>t!==WATER&&t!==BRIDGE&&t!==TUNNEL;
 // railway through the north of the city with level crossings
 const RAIL_ROW=101,RAIL_X0=121,RAIL_X1=164,RAIL_BY=9; // RAIL_BY: the block row the line runs through
 const STATIONS=[{n:'Chittagong Station',x:130.5*T},{n:'Highways Station',x:141.5*T},{n:'Sholoshahar Station',x:155.5*T}];
-const RAIL_CY=(RAIL_ROW+0.5)*T,CAR_LEN=92,CAR_GAP=6,N_CARS=5,TRAIN_LEN=N_CARS*(CAR_LEN+CAR_GAP)-CAR_GAP;
+const RAIL_CY=(RAIL_ROW+0.5)*T,CAR_LEN=180,CAR_GAP=5,N_CARS=3,TRAIN_LEN=N_CARS*(CAR_LEN+CAR_GAP)-CAR_GAP;
 const map=new Uint8Array(MW*MH), colr=new Uint8Array(MW*MH), part=new Uint32Array(MW*MH); // 32-bit: the square map has more buildings than 16-bit ids can count
 // building id kinds: 1 = plain block house (<5000 or 1e6..2e6), 2 = Agrabad tower, 3 = named building (P_*), 4 = village / low house (10000..30000 or 2e6+), 5 = dense-para home (30000+i)
 const PK=id=>!id?0:(id<5000||(id>=1e6&&id<2e6))?1:id<9000?2:id<10000?3:(id<30000||id>=2e6)?4:5;
@@ -384,7 +395,9 @@ function waterF(x,y){if(PIERS.some(([a,b,c,d])=>x>=a&&x<=b+1&&y>=c&&y<=d+1))retu
   const f=riverHalf(y)-lineDist(x,y,RIVER_S);const d=lineDist(x,y,LAND_COAST);
   return Math.max(f,inPoly(x,y,LAND_S)?-d:d);}
 const SOFT=t=>t===GRASS||t===SAND||t===PARK||t===FIELD||t===TREE;
-const shoreWater=(x,y)=>{const t=tileAt(x,y);return(t===WATER||t===TUNNEL)&&waterF(x+.5,y+.5)>0;};
+const WFC=new Float32Array(MW*MH).fill(NaN); // shore distance at every tile centre, worked out once
+const waterC=(x,y)=>{if(x<0||y<0||x>=MW||y>=MH)return waterF(x+.5,y+.5);const i=y*MW+x;let v=WFC[i];if(v!==v)v=WFC[i]=waterF(x+.5,y+.5);return v;};
+const shoreWater=(x,y)=>{const t=tileAt(x,y);return(t===WATER||t===TUNNEL)&&waterC(x,y)>0;};
 // boundary walls round the army base (concrete) and the airport (security fence), with gates
 const WALLS=[],WALLT=new Map();
 function buildWalls(){WALLS.length=0;WALLT.clear();
@@ -441,7 +454,8 @@ function blockLayout(bx,by){const key=by*100+bx;let L=BLK_CACHE.get(key);if(L)re
     if(!(free(c+w-1,r_)&&free(c,r_+d-1)&&free(c+w-1,r_+d-1))){w=1;d=1;}
     for(let a=0;a<d;a++)for(let b=0;b<w;b++)L[(r_+a)*6+c+b]=p;p++;}
   BLK_CACHE.set(key,L);return L;}
-const isSea=(x,y)=>!inPoly(x+.5,y+.5,LAND_S)&&!PIERS.some(([a,b,c,d])=>x>=a&&x<=b&&y>=c&&y<=d);
+const isSea0=(x,y)=>!inPoly(x+.5,y+.5,LAND_S)&&!PIERS.some(([a,b,c,d])=>x>=a&&x<=b&&y>=c&&y<=d),SEAC=new Uint8Array(MW*MH);
+const isSea=(x,y)=>{if(x<0||y<0||x>=MW||y>=MH||x!==(x|0)||y!==(y|0))return isSea0(x,y);const i=y*MW+x;return(SEAC[i]||(SEAC[i]=isSea0(x,y)?2:1))===2;};
 function genMap(){
   const ax=ARMY.x0-58; // army base layout is drawn relative to its left edge
   for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){
@@ -667,7 +681,7 @@ const VT={
   cng:{w:37,h:18,max:3.4,acc:0.11,colors:['#1f8f3a']},
   bus:{w:148,h:35,max:3.0,acc:0.06,colors:['#d35400','#c0392b','#2471a3','#1e8449','#b7950b']},
   truck:{w:105,h:34,max:3.0,acc:0.065,colors:['#b9770e','#5d6d7e','#943126']},
-  police:{w:65,h:25,max:4.8,acc:0.16,colors:['#f4f6f7']},
+  police:{w:65,h:25,max:4.8,acc:0.16,colors:['#1d3f8c']},
   bike:{w:26,h:10,max:4.6,acc:0.16,colors:['#c0392b','#111','#2471a3','#e67e22','#7f8c8d']},
   rickshaw:{w:30,h:16,max:1.7,acc:0.055,colors:['#c0392b','#2980b9','#8e44ad','#d35400','#16a085','#e84393']},
   boat:{w:88,h:32,max:7,acc:0.11,colors:['#e67e22','#c0392b','#2471a3']},
@@ -1610,7 +1624,7 @@ function drawHUDExtras(MY){
   const tw=ctx.measureText(wl).width+14;rr(12,mh+56,tw,22,6);ctx.fill();ctx.fillStyle='#ddd';ctx.fillText(wl,19,mh+72);
   // fuel bar
   const v=player.car;
-  if(usesFuel(v)){const bx=touchUI?150:20,by=VH-50;ctx.fillStyle='#333';ctx.fillRect(bx+130,by+16,100,7);ctx.fillStyle=v.fuel>25?'#ffb347':'#ff4d4d';ctx.fillRect(bx+130,by+16,v.fuel,7);
+  if(usesFuel(v)){const bx=touchUI&&!(VW<=560&&VH>520)?150:20,by=VH-50;ctx.fillStyle='#333';ctx.fillRect(bx+130,by+16,100,7);ctx.fillStyle=v.fuel>25?'#ffb347':'#ff4d4d';ctx.fillRect(bx+130,by+16,v.fuel,7);
     ctx.fillStyle='#bbb';ctx.font='11px Segoe UI, sans-serif';ctx.textAlign='left';ctx.fillText('⛽ Fuel',bx+88,by+24);}
   if(v&&v.type==='boat'&&boatFish.length){ctx.textAlign='left';ctx.font='bold 13px Segoe UI, sans-serif';ctx.fillStyle='#9be7ff';ctx.fillText(`🐟 Catch: ${boatFish.length}/8 (৳${boatFish.reduce((a,f)=>a+f[1],0)}) — sell at the Fish Market`,20,VH-96);}
   // race panel
@@ -1671,7 +1685,7 @@ function updateSound(){
   const me=player.car||player;let sd=1e9;
   for(const o of vehicles){const on=o.ai==='police'||o.ai==='policeheli'||(o.type==='firetruck'&&(o.ai==='fire'||o.ai==='return'))||(o===player.car&&vmission&&['police','ambulance','firetruck'].includes(o.type));
     if(on){const dd=dist(o,me);if(dd<sd)sd=dd;}}
-  set(snd.sg.gain,sd<1200?0.022*(1-sd/1200):0);snd.so.frequency.setValueAtTime(650+260*Math.sin(t*4.5),t);
+  set(snd.sg.gain,sd<1000?0.010*(1-sd/1000):0);snd.so.frequency.setValueAtTime(540+130*Math.sin(t*2.8),t);
   set(snd.rg.gain,0.035*weather.rain);set(snd.cg.gain,0.006*(1-darkness()*0.6));
   const tx=Math.floor(me.x/T),ty=Math.floor(me.y/T);let sea=false;for(let dy=-5;dy<=5&&!sea;dy+=2)for(let dx=-5;dx<=5;dx+=2)if(isSea(tx+dx,ty+dy)){sea=true;break;}
   set(snd.wg.gain,sea?0.012*(0.6+0.4*Math.sin(t*0.7)):0);
@@ -3415,7 +3429,7 @@ function drawHUD(){
   for(let k=0;k<5;k++){const on=k<wanted;drawStar(VW-32-k*30,76,12,on?(blink?'#fff3b0':'#ffd23f'):'rgba(255,255,255,.15)');}
   // health
   const hp=player.car?player.car.hp*100/(player.car.maxHp||100):player.hp;
-  const bx=touchUI?150:20,by=VH-50;ctx.textAlign='left';ctx.font='bold 14px Segoe UI, sans-serif';
+  const bx=touchUI&&!(VW<=560&&VH>520)?150:20,by=VH-50;ctx.textAlign='left';ctx.font='bold 14px Segoe UI, sans-serif';
   let vl;
   if(player.train)vl=train.stopT>0?'On the train · stopped — E to get off':'On the train · next: '+STATIONS[train.next].n;
   else if(!player.car)vl=MOB.on?'😡 RUN from the crowd! Hold Shift to sprint':'On foot — E: vehicle · Shift: run · Space: jump';
@@ -3609,6 +3623,9 @@ function initWorld(){
   initServices();initFishing();initCollectibles();
   MODSHOP=nearestTile(155.5*T,115.5*T,t=>t===SIDE);
   hadSave=loadGame();if(!daily.length)newDay();prevGM=gameMin;
+  // a file got lost on a slow connection: load the page once more before settling for the flat 2D view
+  {const miss=typeof THREE==='undefined'||typeof R3==='undefined'||typeof LK==='undefined'||!LK.ok||!window.KM||!R3.buildStreet;let n=1;try{n=+sessionStorage.getItem('ctgrush_retry')||0;sessionStorage.setItem('ctgrush_retry',miss?n+1:0);}catch(e){n=1;}
+   if(miss&&n<1){location.reload();return;}}
   try{if(typeof THREE!=='undefined'){R3.init();use3D=store.get('ctgrush_view')!=='2d';}}catch(e){console.warn('3D view unavailable, using 2D',e);use3D=false;}
   setupTouch();setupSettings();setupLook();
   for(let k=0,w=trafficWant();k<w;k++)spawnTraffic(false);
